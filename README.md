@@ -2,14 +2,15 @@
 
 Nudgement helps readers notice when their news diet is becoming one-sided by finding related coverage from another viewpoint.
 
-## Install
+## How it works
+
+Open the popup on a news article. Nudgement checks the article's position on its issue and looks for coverage taking another position. Its excerpt goes through the local backend to the configured model provider; reading history stays in local extension storage.
+
+## Setup
 
 1. Open `chrome://extensions` and enable Developer mode.
 2. Choose **Load unpacked** and select `nudgement-extension/`.
-
-## Run
-
-Create `backend/.env` from [`backend/.env.example`](backend/.env.example) and add both API keys. The backend tries Gemini first, then Groq if Gemini is unavailable.
+3. Add both API keys in `backend/.env` using [`backend/.env.example`](backend/.env.example). Gemini is tried first, then Groq if Gemini is unavailable.
 
 ```bash
 cd backend
@@ -17,7 +18,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-When you open Nudgement on an article, its excerpt is sent to the local backend and then to the selected model provider. Reading history stays in local extension storage.
+`boundier-extension/` is the old build. Load `nudgement-extension/` for current development.
 
 ## Test
 
