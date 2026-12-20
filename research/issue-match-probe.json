@@ -1,0 +1,30 @@
+[
+  {
+    "id": "germany-nuclear",
+    "target": "Should Germany keep or restart civilian nuclear power instead of fully phasing it out?",
+    "expected_relevant": ["de-nuclear-return", "de-nuclear-keep", "de-nuclear-exit", "es-nuclear", "ar-nuclear"],
+    "items": [
+      {"id": "de-nuclear-return", "language": "de", "text": "Ein deutscher Kommentar hält den Atomausstieg für einen strategischen Fehler und fordert eine Rückkehr zur Kernenergie."},
+      {"id": "es-nuclear", "language": "es", "text": "Un artículo de opinión sostiene que Alemania debería reactivar la energía nuclear en lugar de abandonarla por completo."},
+      {"id": "ar-nuclear", "language": "ar", "text": "يدعو مقال إلى إعادة تشغيل الطاقة النووية في ألمانيا بدلا من التخلي عنها بالكامل."},
+      {"id": "de-nuclear-keep", "language": "en", "text": "A US editorial about Germany argues that the last nuclear reactors should have stayed online."},
+      {"id": "de-nuclear-exit", "language": "en", "text": "A UK opinion essay says Germany's nuclear exit can support investment in renewable energy."},
+      {"id": "au-nuclear", "language": "en", "text": "An Australian opinion column opposes a proposal to build seven nuclear power stations in Australia."},
+      {"id": "uk-rwanda", "language": "en", "text": "A UK editorial says asylum seekers should not be transferred to Rwanda to deter Channel crossings."},
+      {"id": "germany-coal", "language": "en", "text": "A German report describes the phase-out of coal and the country's shift to renewable power."}
+    ]
+  },
+  {
+    "id": "uk-rwanda",
+    "target": "Should the UK transfer asylum seekers to Rwanda to deter Channel crossings?",
+    "expected_relevant": ["uk-rwanda-oppose", "uk-rwanda-support", "es-uk-rwanda"],
+    "items": [
+      {"id": "uk-rwanda-oppose", "language": "en", "text": "A UK editorial opposes transferring asylum seekers to Rwanda, arguing the policy is unjust and does not deter crossings."},
+      {"id": "uk-rwanda-support", "language": "en", "text": "A Scottish opinion column supports continuing the UK's Rwanda asylum scheme as a way to deter Channel crossings."},
+      {"id": "es-uk-rwanda", "language": "es", "text": "Una columna de opinión apoya trasladar a Ruanda a solicitantes de asilo del Reino Unido para disuadir los cruces del canal."},
+      {"id": "eu-asylum", "language": "en", "text": "A European report compares asylum application numbers across EU countries."},
+      {"id": "de-nuclear", "language": "de", "text": "Ein deutscher Kommentar fordert, die Kernenergie wieder zu nutzen statt den Atomausstieg fortzusetzen."},
+      {"id": "uk-small-boats", "language": "en", "text": "A UK news report describes the number of small boats that crossed the Channel last month."}
+    ]
+  }
+]

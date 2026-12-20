@@ -1,0 +1,610 @@
+{
+  "generatedAt": "2026-12-19T12:42:14.876Z",
+  "model": "sirasagi62/granite-embedding-107m-multilingual-ONNX",
+  "pooling": "cls",
+  "summary": {
+    "attempted": 9,
+    "byStatus": {
+      "captured": 6,
+      "access_challenge": 3,
+      "insufficient_text": 0,
+      "not_article": 0,
+      "navigation_error": 0
+    },
+    "capturedByLanguage": {
+      "en": 4,
+      "de": 2
+    },
+    "capturedByExtractionMethod": {
+      "targeted-selectors": 6
+    }
+  },
+  "attempts": [
+    {
+      "id": "germany-nuclear-guardian",
+      "targetId": "germany-nuclear",
+      "url": "https://www.theguardian.com/commentisfree/2011/jun/20/germany-nuclear-power-renewable-energy",
+      "title": "Germany is right to opt out of nuclear | Ulrich Beck",
+      "titleAnchorGroupsMatched": 2,
+      "excerptAnchorGroupsMatched": 2,
+      "domain": "theguardian.com",
+      "language": "en",
+      "wordCount": 700,
+      "extractionMethod": "targeted-selectors",
+      "status": "captured"
+    },
+    {
+      "id": "germany-nuclear-berliner",
+      "targetId": "germany-nuclear",
+      "url": "https://www.berliner-zeitung.de/article/atomkraft-yes-please-143670",
+      "title": "Nuclear? Yes, please!",
+      "titleAnchorGroupsMatched": 1,
+      "excerptAnchorGroupsMatched": 2,
+      "domain": "berliner-zeitung.de",
+      "language": "de",
+      "wordCount": 700,
+      "extractionMethod": "targeted-selectors",
+      "status": "captured"
+    },
+    {
+      "id": "germany-nuclear-focus",
+      "targetId": "germany-nuclear",
+      "url": "https://www.focus.de/politik/deutschland/meinung-strategischer-fehler-ja-deutschland-muss-zurueck-zu-atom_4cafd3a3-f9bb-402f-a86f-0ee220b5dda7.html",
+      "title": "Meinung: \"Strategischer Fehler\"? Ja, Deutschland muss zurück zu Atom!",
+      "titleAnchorGroupsMatched": 1,
+      "excerptAnchorGroupsMatched": 2,
+      "domain": "focus.de",
+      "language": "de",
+      "wordCount": 647,
+      "extractionMethod": "targeted-selectors",
+      "status": "captured"
+    },
+    {
+      "id": "australia-nuclear-new-daily",
+      "targetId": "australia-nuclear",
+      "url": "https://www.thenewdaily.com.au/opinion/2024/02/29/alan-kohler-nuclear-power",
+      "status": "access_challenge"
+    },
+    {
+      "id": "australia-nuclear-guardian",
+      "targetId": "australia-nuclear",
+      "url": "https://www.theguardian.com/australia-news/commentisfree/article/2024/jun/20/peter-dutton-nuclear-power-plan-economic-disaster-australian-electricity-prices-opinion",
+      "title": "Peter Dutton’s nuclear plan is an economic disaster that would leave Australians paying more for electricity | Tristan Edis",
+      "titleAnchorGroupsMatched": 2,
+      "excerptAnchorGroupsMatched": 2,
+      "domain": "theguardian.com",
+      "language": "en",
+      "wordCount": 700,
+      "extractionMethod": "targeted-selectors",
+      "status": "captured"
+    },
+    {
+      "id": "uk-rwanda-guardian",
+      "targetId": "uk-rwanda",
+      "url": "https://www.theguardian.com/commentisfree/2022/jun/06/the-guardian-view-on-deportations-to-rwanda-cut-out-the-stunts",
+      "title": "The Guardian view on deportations to Rwanda: cut out the stunts | Editorial",
+      "titleAnchorGroupsMatched": 2,
+      "excerptAnchorGroupsMatched": 2,
+      "domain": "theguardian.com",
+      "language": "en",
+      "wordCount": 660,
+      "extractionMethod": "targeted-selectors",
+      "status": "captured"
+    },
+    {
+      "id": "uk-rwanda-guardian-explainer",
+      "targetId": "uk-rwanda",
+      "url": "https://www.theguardian.com/uk-news/2022/apr/14/rwanda-asylum-plan-who-does-it-target-and-is-it-going-to-happen",
+      "title": "Rwanda asylum plan: who does it target and is it going to happen?",
+      "titleAnchorGroupsMatched": 2,
+      "excerptAnchorGroupsMatched": 2,
+      "domain": "theguardian.com",
+      "language": "en",
+      "wordCount": 700,
+      "extractionMethod": "targeted-selectors",
+      "status": "captured"
+    },
+    {
+      "id": "uk-rwanda-sky-report",
+      "targetId": "uk-rwanda",
+      "url": "https://news.sky.com/story/rwanda-deportations-one-asylum-seeker-loses-legal-challenge-against-removal-to-african-nation-12633715",
+      "status": "access_challenge"
+    },
+    {
+      "id": "uk-rwanda-scotsman",
+      "targetId": "uk-rwanda",
+      "url": "https://www.scotsman.com/news/opinion/columnists/rwanda-asylum-seekers-scheme-uk-must-ignore-hypocritical-united-nations-and-press-on-with-rishi-sunaks-plan-to-stop-the-boats-dr-azeem-ibrahim-4602496",
+      "status": "access_challenge"
+    }
+  ],
+  "rankings": [
+    {
+      "targetId": "germany-nuclear",
+      "query": "Should Germany keep or restart civilian nuclear power instead of fully phasing it out?",
+      "bodyOnlyTop": [
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7198,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6847,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6488,
+          "expectedMatch": true
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7366,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7365,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6698,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7366,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7365,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6698,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        }
+      ]
+    },
+    {
+      "targetId": "germany-nuclear",
+      "query": "Germany’s nuclear phase-out and debate over keeping or restarting civilian nuclear power.",
+      "bodyOnlyTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7238,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7238,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6788,
+          "expectedMatch": true
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7879,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7566,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6926,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7879,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7566,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6926,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        }
+      ]
+    },
+    {
+      "targetId": "germany-nuclear",
+      "query": "German nuclear energy policy: shutting down, extending, or restarting nuclear power plants.",
+      "bodyOnlyTop": [
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7142,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6892,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6771,
+          "expectedMatch": true
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7601,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7414,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.687,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.7601,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.7414,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.687,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        }
+      ]
+    },
+    {
+      "targetId": "uk-rwanda",
+      "query": "Should the UK transfer asylum seekers to Rwanda to deter Channel crossings?",
+      "bodyOnlyTop": [
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7508,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.7302,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.5862,
+          "expectedMatch": false
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7438,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.7418,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.5954,
+          "anchorGroupsMatched": 0,
+          "expectedMatch": false
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7438,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.7418,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.5477,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ]
+    },
+    {
+      "targetId": "uk-rwanda",
+      "query": "The UK Rwanda asylum plan: deporting asylum seekers to Rwanda as a deterrent to Channel crossings.",
+      "bodyOnlyTop": [
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.7885,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7736,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.587,
+          "expectedMatch": false
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.8118,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7735,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6003,
+          "anchorGroupsMatched": 0,
+          "expectedMatch": false
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.8118,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7735,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.5214,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ]
+    },
+    {
+      "targetId": "uk-rwanda",
+      "query": "UK policy debate about sending asylum seekers to Rwanda instead of processing claims in Britain.",
+      "bodyOnlyTop": [
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7809,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.7483,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.5998,
+          "expectedMatch": false
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7653,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.759,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6124,
+          "anchorGroupsMatched": 0,
+          "expectedMatch": false
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "uk-rwanda-guardian",
+          "score": 0.7653,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "uk-rwanda-guardian-explainer",
+          "score": 0.759,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.5355,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ]
+    },
+    {
+      "targetId": "australia-nuclear",
+      "query": "Australia’s debate over civilian nuclear power, including the Coalition’s 2024 plan.",
+      "bodyOnlyTop": [
+        {
+          "id": "australia-nuclear-guardian",
+          "score": 0.7113,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6783,
+          "expectedMatch": false
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6429,
+          "expectedMatch": false
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "australia-nuclear-guardian",
+          "score": 0.7163,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6938,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.6691,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "australia-nuclear-guardian",
+          "score": 0.7163,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6938,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        },
+        {
+          "id": "germany-nuclear-berliner",
+          "score": 0.6691,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ]
+    },
+    {
+      "targetId": "australia-nuclear",
+      "query": "Australia nuclear power: the legal ban and the proposal to build seven civilian nuclear stations.",
+      "bodyOnlyTop": [
+        {
+          "id": "australia-nuclear-guardian",
+          "score": 0.7692,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.6495,
+          "expectedMatch": false
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6251,
+          "expectedMatch": false
+        }
+      ],
+      "titleAndBodyTop": [
+        {
+          "id": "australia-nuclear-guardian",
+          "score": 0.7588,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.68,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6273,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ],
+      "anchorsFirstTop": [
+        {
+          "id": "australia-nuclear-guardian",
+          "score": 0.7588,
+          "anchorGroupsMatched": 2,
+          "expectedMatch": true
+        },
+        {
+          "id": "germany-nuclear-guardian",
+          "score": 0.68,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        },
+        {
+          "id": "germany-nuclear-focus",
+          "score": 0.6273,
+          "anchorGroupsMatched": 1,
+          "expectedMatch": false
+        }
+      ]
+    }
+  ]
+}

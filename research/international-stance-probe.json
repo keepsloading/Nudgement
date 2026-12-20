@@ -1,0 +1,77 @@
+[
+  {
+    "id": "de-nuclear-guardian-2011-evidence",
+    "target": "Should Germany keep or restart civilian nuclear power instead of fully phasing it out?",
+    "text": "In the long run, nuclear power will become more expensive, while renewable energy will become cheaper.",
+    "source_url": "https://www.theguardian.com/commentisfree/2011/jun/20/germany-nuclear-power-renewable-energy",
+    "evidence_location": "Later body paragraphs on relative costs and energy investment",
+    "position_reviewed_by_two_models": "opposes",
+    "review_status": "evidence-span-only; provisional; needs human review",
+    "hypotheses": {
+      "supports": "The article argues that Germany should keep or restart civilian nuclear power instead of fully phasing it out.",
+      "opposes": "The article argues that Germany should fully phase out civilian nuclear power rather than keep or restart it.",
+      "mixed": "The article gives substantial arguments both for and against keeping or restarting civilian nuclear power in Germany.",
+      "unclear": "The article does not express a clear position on whether Germany should keep or restart civilian nuclear power."
+    }
+  },
+  {
+    "id": "de-nuclear-berliner-zeitung-2021-evidence",
+    "target": "Should Germany keep or restart civilian nuclear power instead of fully phasing it out?",
+    "text": "It’s time for Germany to get real about climate change and part of that should be phasing out the phase-out of nuclear.",
+    "source_url": "https://www.berliner-zeitung.de/article/atomkraft-yes-please-143670",
+    "evidence_location": "Opening argument",
+    "position_reviewed_by_two_models": "supports",
+    "review_status": "evidence-span-only; provisional; needs human review",
+    "hypotheses": {
+      "supports": "The article argues that Germany should keep or restart civilian nuclear power instead of fully phasing it out.",
+      "opposes": "The article argues that Germany should fully phase out civilian nuclear power rather than keep or restart it.",
+      "mixed": "The article gives substantial arguments both for and against keeping or restarting civilian nuclear power in Germany.",
+      "unclear": "The article does not express a clear position on whether Germany should keep or restart civilian nuclear power."
+    }
+  },
+  {
+    "id": "de-nuclear-washington-post-2022-evidence",
+    "target": "Should Germany keep or restart civilian nuclear power instead of fully phasing it out?",
+    "text": "At the least, countries with legacy nuclear power plants … should aim to keep them online for as long as possible rather than repeat Germany’s mistake.",
+    "source_url": "https://www.washingtonpost.com/opinions/2022/01/01/germany-is-closing-its-last-nuclear-plants-what-disaster/",
+    "evidence_location": "Final recommendation",
+    "position_reviewed_by_two_models": "supports",
+    "review_status": "evidence-span-only; provisional; needs human review",
+    "hypotheses": {
+      "supports": "The article argues that Germany should keep or restart civilian nuclear power instead of fully phasing it out.",
+      "opposes": "The article argues that Germany should fully phase out civilian nuclear power rather than keep or restart it.",
+      "mixed": "The article gives substantial arguments both for and against keeping or restarting civilian nuclear power in Germany.",
+      "unclear": "The article does not express a clear position on whether Germany should keep or restart civilian nuclear power."
+    }
+  },
+  {
+    "id": "uk-rwanda-guardian-2022-evidence",
+    "target": "Should the UK transfer asylum seekers to Rwanda to deter Channel crossings?",
+    "text": "The government’s plan to send asylum seekers to Rwanda is unjust and unworkable. Ministers should give it up.",
+    "source_url": "https://www.theguardian.com/commentisfree/2022/jun/06/the-guardian-view-on-deportations-to-rwanda-cut-out-the-stunts",
+    "evidence_location": "Standfirst and opening paragraph",
+    "position_reviewed_by_two_models": "opposes",
+    "review_status": "evidence-span-only; provisional; needs human review",
+    "hypotheses": {
+      "supports": "The article argues that the UK should transfer asylum seekers to Rwanda to deter Channel crossings.",
+      "opposes": "The article argues that the UK should not transfer asylum seekers to Rwanda to deter Channel crossings.",
+      "mixed": "The article gives substantial arguments both for and against the UK transferring asylum seekers to Rwanda.",
+      "unclear": "The article does not express a clear position on the UK's transfer of asylum seekers to Rwanda."
+    }
+  },
+  {
+    "id": "uk-rwanda-scotsman-2024-evidence",
+    "target": "Should the UK transfer asylum seekers to Rwanda to deter Channel crossings?",
+    "text": "But we must press on with Rwanda in the meantime.",
+    "source_url": "https://www.scotsman.com/news/opinion/columnists/rwanda-asylum-seekers-scheme-uk-must-ignore-hypocritical-united-nations-and-press-on-with-rishi-sunaks-plan-to-stop-the-boats-dr-azeem-ibrahim-4602496",
+    "evidence_location": "Conclusion; short span requires surrounding context",
+    "position_reviewed_by_two_models": "supports",
+    "review_status": "evidence-span-only; provisional; needs human review",
+    "hypotheses": {
+      "supports": "The article argues that the UK should transfer asylum seekers to Rwanda to deter Channel crossings.",
+      "opposes": "The article argues that the UK should not transfer asylum seekers to Rwanda to deter Channel crossings.",
+      "mixed": "The article gives substantial arguments both for and against the UK transferring asylum seekers to Rwanda.",
+      "unclear": "The article does not express a clear position on the UK's transfer of asylum seekers to Rwanda."
+    }
+  }
+]
