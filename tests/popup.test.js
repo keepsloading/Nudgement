@@ -93,3 +93,20 @@ test('shows the weekly overview after an article has been inspected', async () =
   assert.equal(dom.window.document.querySelector('#article-count').textContent, '1');
   dom.window.close();
 });
+
+test('keeps the article result visible when related-coverage search is unavailable', async () => {
+  const dom = await openPopup({
+    article: { title: 'An article', publisher: 'Example News', url: 'https://news.example/article', article_text: 'A sufficiently long article body for the test.' },
+    analysis: { result: {
+      status: 'ready',
+      issue: 'Should the city expand the rail network?',
+      current: { position: 'supports', evidence: 'The city should expand the rail network.' },
+      alternatives: [],
+      related_status: 'unavailable'
+    } }
+  });
+  assert.equal(dom.window.document.querySelector('#position').textContent, 'Supports');
+  assert.equal(dom.window.document.querySelector('#related-section').hidden, false);
+  assert.match(dom.window.document.querySelector('#related-list').textContent, /unavailable right now/);
+  dom.window.close();
+});

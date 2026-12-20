@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $relatedList.replaceChildren();
 
     const alternatives = Array.isArray(result.alternatives) ? result.alternatives : [];
-    $relatedSection.hidden = alternatives.length === 0;
+    $relatedSection.hidden = alternatives.length === 0 && result.related_status !== 'unavailable';
     for (const item of alternatives) {
       const url = safeHttpUrl(item.url);
       if (!url || !item.title) continue;
@@ -124,7 +124,9 @@ document.addEventListener('DOMContentLoaded', () => {
       $relatedSection.hidden = false;
       const empty = document.createElement('li');
       empty.className = 'empty-related';
-      empty.textContent = 'No related coverage found.';
+      empty.textContent = result.related_status === 'unavailable'
+        ? 'Related coverage is unavailable right now.'
+        : 'No related coverage found.';
       $relatedList.appendChild(empty);
     }
   }

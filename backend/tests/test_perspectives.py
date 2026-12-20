@@ -76,6 +76,18 @@ class PerspectivesTests(unittest.TestCase):
         self.assertEqual(result["current"]["position"], "unclear")
         self.assertEqual(result["alternatives"], [])
 
+    def test_search_failure_preserves_current_position(self):
+        provider = MockProvider([{"issue": "energy policy", "position": "supports", "evidence": "renewable energy would lower costs", "search_query": "energy policy"}])
+
+        def failing_search(_query):
+            raise ProviderFailure("provider_rate_limited")
+
+        result = analyze_article(ARTICLE, provider, failing_search)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["current"]["position"], "supports")
+        self.assertEqual(result["related_status"], "unavailable")
+        self.assertEqual(result["alternatives"], [])
+
     def test_invalid_url_rejected(self):
         payload = {**ARTICLE, "url": "file:///etc/passwd"}
         with self.assertRaisesRegex(ValueError, "invalid_url"):
@@ -128,6 +140,12 @@ class PerspectivesTests(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True):
             chain = ProviderChain.from_env()
         self.assertEqual([provider.model for provider in chain.providers], ["gemini-3.5-flash-lite", "openai/gpt-oss-20b"])
+
+    def test_provider_accepts_single_object_wrapped_in_json_array(self):
+        response = {"choices": [{"message": {"content": '[{"ok":true}]'}}]}
+        with patch("perspectives._json_request", return_value=response):
+            result = OpenAICompatible("https://provider.example/v1", "test-key", "test-model").complete_json("system", "user")
+        self.assertEqual(result, {"ok": True})
 
     def test_malformed_model_result_fails_closed(self):
         provider = MockProvider([{"issue": "energy policy", "position": "supports", "evidence": "lower costs", "search_query": "energy"}, {"items": "oops"}])

@@ -36,6 +36,7 @@ function cleanPerspectiveResult(data) {
   return {
     status: 'ready',
     issue: cleanText(data.issue).slice(0, 220),
+    related_status: ['ready', 'unavailable', 'not_applicable'].includes(data.related_status) ? data.related_status : 'ready',
     current: {
       position: data.current.position,
       evidence: cleanText(data.current.evidence).slice(0, 500)
