@@ -1,7 +1,7 @@
 /**
  * Nudgement — content script
- * Extracts page content, hashes it, and sends to background.js for scoring.
- * Also triggers re-analysis on significant DOM changes (SPA support).
+ * Extracts page metadata and a bounded article excerpt only when the popup
+ * explicitly requests the current article.
  *
  * Preserved from original hackathon build (Boundier/IIT Bombay).
  * Changes: renamed globals, updated error strings, removed double declarations.
@@ -9,12 +9,6 @@
 const { cleanText, rankReadableCandidates, cleanBodyFallback, words, filterBoilerplate } = self.NudgementExtractor;
 
 const MAX_SNIPPET_WORDS = 650;
-const AUTO_ANALYZE_DEBOUNCE_MS = 2500;
-const MIN_AUTO_INTERVAL_MS = 20000;
-
-let analysisTimeout = null;
-let lastAutoHash = null;
-let lastAutoRunAt = 0;
 
 function truncateWords(text, limit = MAX_SNIPPET_WORDS) {
   return words(text).slice(0, limit).join(' ');
@@ -74,6 +68,19 @@ function getSiteName() {
     'meta[name="application-name"]'
   ]);
   return cleanText(siteName || location.hostname.replace(/^www\./, ''));
+}
+
+function getPageLanguage() {
+  const raw = cleanText(
+    document.documentElement.lang ||
+    getMetaContent(['meta[property="og:locale"]', 'meta[name="language"]'])
+  );
+  if (!raw || /^auto$/i.test(raw)) return '';
+  try {
+    return Intl.getCanonicalLocales(raw.replace(/_/g, '-'))[0] || '';
+  } catch {
+    return raw.replace(/_/g, '-');
+  }
 }
 
 function detectSurface() {
@@ -198,8 +205,29 @@ function isUnsupportedPage() {
   return host.includes('chrome.google.com') || host.includes('microsoftedge.microsoft.com');
 }
 
+function isAccessChallengePage() {
+  const title = cleanText(document.title).toLowerCase();
+  if (/^(sorry, you have been blocked|client challenge|access denied|attention required|request blocked|security check|just a moment)(\b|$)/i.test(title)) {
+    return true;
+  }
+
+  const bodyText = cleanText(document.body?.innerText || '').slice(0, 1800).toLowerCase();
+  const strongChallengeMarkers = [
+    /verify (that )?you are human/,
+    /enable javascript and cookies to continue/,
+    /you have been blocked/,
+    /cloudflare ray id/,
+    /your request (has been|was) blocked/,
+    /security service.{0,80}(blocked|access)/
+  ];
+  if (strongChallengeMarkers.some((marker) => marker.test(bodyText))) return true;
+
+  const secondaryMarkers = [/automated requests/, /unusual traffic/, /access denied/];
+  return bodyText.length < 650 && secondaryMarkers.filter((marker) => marker.test(bodyText)).length >= 2;
+}
+
 function getFastSnippetLimit(surface) {
-  if (surface === 'article') return 360;
+  if (surface === 'article') return 700;
   if (surface === 'video') return 220;
   if (surface === 'social') return 280;   // was 120 — Reddit/Threads posts can be long
   return 220;
@@ -264,6 +292,7 @@ function extractContent(full = false) {
     url:        location.href,
     host:       location.hostname,
     site_name:  cleanText(getSiteName() || readabilityResult?.article?.siteName || ''),
+    language: getPageLanguage(),
     page_title: cleanText(document.title),
     surface,
     word_count:  words(primaryText).length,
@@ -310,6 +339,12 @@ function hasEnoughContent(content, forceFull = false) {
 }
 
 async function buildPayload(full = false) {
+  if (isAccessChallengePage()) {
+    return {
+      error: 'Nudgement skipped an access challenge page.',
+      debug: { url: location.href, host: location.hostname, reason: 'access-challenge' }
+    };
+  }
   const content = extractContent(full);
   if (!isSupportedSurface(content.surface) || isUnsupportedPage()) {
     return {
@@ -328,64 +363,32 @@ async function buildPayload(full = false) {
   return { action: 'analyze', ...content, hash, fast: !full };
 }
 
-async function triggerAnalysis(full = false) {
-  if (analysisTimeout) clearTimeout(analysisTimeout);
-  analysisTimeout = setTimeout(async () => {
-    if (!full && Date.now() - lastAutoRunAt < MIN_AUTO_INTERVAL_MS) return;
-    const payload = await buildPayload(full);
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.action !== 'get_current_article') return false;
+  buildPayload(true).then((payload) => {
     if (payload.error) {
-      console.log('Nudgement: skipped analysis:', payload.error);
+      sendResponse({ error: payload.error, reason: payload.debug?.reason || 'extraction-failed' });
       return;
     }
-    if (payload.hash === lastAutoHash && !full) return;
-    lastAutoHash = payload.hash;
-    if (!full) lastAutoRunAt = Date.now();
-    chrome.runtime.sendMessage(payload, () => {
-      if (chrome.runtime.lastError) {
-        console.error('Nudgement: failed to send analysis message:', chrome.runtime.lastError);
-      }
-    });
-  }, AUTO_ANALYZE_DEBOUNCE_MS);
-}
-
-function waitForDOMStable(callback) {
-  if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    setTimeout(callback, 500);
-    return;
-  }
-  document.addEventListener('DOMContentLoaded', () => setTimeout(callback, 500), { once: true });
-}
-
-waitForDOMStable(() => triggerAnalysis(false));
-
-const observer = new MutationObserver(() => {
-  clearTimeout(observer.timeout);
-  observer.timeout = setTimeout(() => triggerAnalysis(false), AUTO_ANALYZE_DEBOUNCE_MS);
-});
-if (document.body) observer.observe(document.body, { childList: true, subtree: true });
-
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.action !== 'get_analysis') return false;
-  async function handleAnalysis() {
-    const payload = await buildPayload(true);
-    if (payload.error) {
-      console.warn('Nudgement: extraction failure:', payload.debug);
-      sendResponse({ error: payload.error, debug: payload.debug });
+    if (payload.surface !== 'article') {
+      sendResponse({ error: 'This page is not a supported news article.', reason: 'not-article' });
       return;
     }
-    if (msg.clearCache) chrome.storage.local.remove([payload.hash]);
-    chrome.runtime.sendMessage(payload, (response) => {
-      if (chrome.runtime.lastError) {
-        sendResponse({ error: chrome.runtime.lastError.message || 'analysis failed' });
-        return;
+    sendResponse({
+      article: {
+        url: payload.url,
+        title: payload.headline,
+        publisher: payload.site_name || payload.host,
+        language: payload.language,
+        byline: payload.byline,
+        published_time: payload.published_time,
+        excerpt: payload.excerpt,
+        extraction_debug: payload.extraction_debug,
+        surface: payload.surface,
+        host: payload.host,
+        article_text: cleanText(`${payload.headline}\n\n${payload.snippet}`).slice(0, 9000)
       }
-      if (!response || response.error) {
-        sendResponse({ error: response?.error || 'analysis failed' });
-        return;
-      }
-      sendResponse(response);
     });
-  }
-  handleAnalysis();
+  }).catch(() => sendResponse({ error: 'Could not read this article.', reason: 'extraction-failed' }));
   return true;
 });

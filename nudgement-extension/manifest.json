@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nudgement",
   "version": "1.0",
-  "description": "See how your online content is nudging your attention and worldview over time.",
+  "description": "See which news sources make up your recent reading.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
@@ -13,7 +13,9 @@
     "scripting",
     "storage"
   ],
-  "host_permissions": [],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -23,11 +25,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": [
-        "Readability.js",
-        "extractor.js",
-        "content.js"
-      ]
+      "js": ["Readability.js", "extractor.js", "content.js"]
     }
   ]
 }

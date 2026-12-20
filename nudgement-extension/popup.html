@@ -2,83 +2,63 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nudgement</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-
-  <!-- Header -->
+  <div class="frame">
   <header>
-    <div class="brand">
-      <div class="logo-mark">NM</div>
-      <span class="brand-name">Nudgement</span>
-    </div>
-    <button id="reload-btn" title="Re-analyse this page" aria-label="Re-analyse">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="23 4 23 10 17 10"></polyline>
-        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+    <a class="brand" href="#" aria-label="Nudgement home">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="currentColor" d="M10 22V10h3l6 8v-8h3v12h-3l-6-8v8z"/>
+        <path fill="currentColor" d="m13 8 3-3 3 3h-1.5L16 6.5 14.5 8z"/>
+        <path fill="currentColor" d="m24 13 3 3-3 3v-1.5l1.5-1.5-1.5-1.5z"/>
+        <path fill="currentColor" d="m13 24 3 3 3-3h-1.5L16 25.5 14.5 24z"/>
+        <path fill="currentColor" d="m8 13-3 3 3 3v-1.5L6.5 16 8 14.5z"/>
       </svg>
+      <span>Nudgement</span>
+    </a>
+    <button id="reload-btn" aria-label="Refresh article analysis" title="Refresh">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 8A6.6 6.6 0 1 0 17 11M16.4 3.7V8H12"/></svg>
     </button>
   </header>
 
-  <!-- Loading -->
-  <div id="loading">
-    <div class="spinner"></div>
-    <p>Reading the page…</p>
-  </div>
-
-  <!-- Error -->
-  <div id="error-state" hidden>
-    <div class="error-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"></circle>
-        <line x1="12" y1="8" x2="12" y2="12"></line>
-        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-      </svg>
-    </div>
-    <p id="error-msg"></p>
-    <p class="error-hint">Nudgement works on regular web pages — try a news site, YouTube, or Reddit.</p>
-  </div>
-
-  <!-- Main content -->
-  <main id="content" hidden>
-
-    <!-- Page info bar -->
-    <div class="page-bar">
-      <span class="page-surface" id="page-surface"></span>
-      <span class="page-name" id="page-name"></span>
-    </div>
-
-    <!-- Nudgemeter: current page dimensions -->
-    <section class="card" id="nudgemeter-section">
-      <div class="card-header">
-        <span class="section-label">NUDGEMETER</span>
-        <span class="section-sub" id="nudgemeter-score-label"></span>
+  <main>
+    <section class="analysis" aria-live="polite" aria-busy="true">
+      <h1>Article</h1>
+      <p id="analysis-state" class="state">Checking this page…</p>
+      <div id="article-result" hidden>
+        <p id="article-title" class="article-title"></p>
+        <p id="article-publisher" class="article-publisher"></p>
+        <div id="position-block" class="position-block" hidden>
+          <p id="issue" class="issue"></p>
+          <p class="position-line"><span id="position" class="position"></span></p>
+          <details id="current-evidence" class="evidence" hidden>
+            <summary>Evidence</summary>
+            <p id="current-evidence-text"></p>
+          </details>
+        </div>
+        <section id="related-section" class="related" hidden>
+          <h2>Related coverage</h2>
+          <ul id="related-list" class="related-list"></ul>
+        </section>
       </div>
-      <div id="dimension-bars"></div>
-      <p class="nudge-summary" id="nudge-summary"></p>
     </section>
 
-    <!-- 7-day diet -->
-    <section class="card" id="history-section">
-      <div class="card-header">
-        <span class="section-label">YOUR PAST 7 DAYS</span>
-        <span class="section-sub" id="history-count"></span>
+    <details id="overview" class="overview" hidden>
+      <summary>This week</summary>
+      <div class="summary-row">
+        <div><strong id="article-count">0</strong><span>articles</span></div>
+        <div id="source-total"><strong id="source-count">0</strong><span>sources</span></div>
       </div>
-      <div class="day-dots" id="day-dots"></div>
-      <p class="history-summary" id="history-summary"></p>
-    </section>
+      <div id="sources-heading" class="section-heading"><h2>Sources</h2></div>
+      <ul id="source-list" class="source-list"></ul>
+    </details>
 
-    <!-- What nudged you -->
-    <section class="card" id="signals-section">
-      <div class="card-header">
-        <span class="section-label">WHAT NUDGED YOU</span>
-      </div>
-      <div id="signal-list"></div>
-      <div class="explanations" id="explanations"></div>
-    </section>
-
+    <p id="error-msg" class="error-msg" hidden></p>
   </main>
+  </div>
 
   <script src="popup.js"></script>
 </body>

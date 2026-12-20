@@ -1,0 +1,95 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const popupHtml = fs.readFileSync(path.join(__dirname, '../nudgement-extension/popup.html'), 'utf8')
+  .replace(/<link rel="stylesheet"[^>]*>/, '')
+  .replace(/<script src="popup.js"><\/script>/, '');
+const popupScript = fs.readFileSync(path.join(__dirname, '../nudgement-extension/popup.js'), 'utf8');
+
+function openPopup({ analysis, article, history = [] } = {}) {
+  const dom = new JSDOM(popupHtml, { runScripts: 'outside-only', url: 'chrome-extension://test/popup.html' });
+  const { window } = dom;
+  window.chrome = {
+    runtime: {
+      lastError: undefined,
+      sendMessage(message, callback) {
+        const response = message.action === 'analyze_perspectives' ? analysis : { ok: true, history };
+        queueMicrotask(() => callback(response));
+      }
+    },
+    tabs: {
+      query: async () => [{ id: 7, url: 'https://news.example/article' }],
+      sendMessage(_tabId, _message, callback) { queueMicrotask(() => callback({ article })); }
+    },
+    scripting: { executeScript: async () => {} }
+  };
+  window.eval(popupScript);
+  return new Promise((resolve) => {
+    window.document.addEventListener('DOMContentLoaded', () => setTimeout(() => resolve(dom), 20), { once: true });
+  });
+}
+
+test('renders a returned position and only safe related links as text', async () => {
+  const article = {
+    title: '<img src=x onerror=alert(1)>',
+    publisher: 'Example News',
+    url: 'https://news.example/article',
+    article_text: 'A long enough extracted article body used for the requested position analysis.'
+  };
+  const analysis = { result: {
+    status: 'ready',
+    issue: 'Should the city expand the rail network?',
+    current: { position: 'opposes', evidence: 'The article argues that expansion should be delayed.' },
+    alternatives: [
+      { title: 'A different view', publisher: 'Other News', url: 'https://other.example/rail', position: 'supports', evidence: 'The report supports expansion.' },
+      { title: 'Unsafe link', publisher: 'Other News', url: 'javascript:alert(1)', position: 'supports' }
+    ]
+  } };
+  const dom = await openPopup({ analysis, article });
+  const { document } = dom.window;
+  assert.equal(document.querySelector('#article-title').textContent, article.title);
+  assert.equal(document.querySelector('#article-title img'), null);
+  assert.equal(document.querySelector('#position').textContent, 'Opposes');
+  assert.equal(document.querySelector('#issue').textContent, analysis.result.issue);
+  const links = [...document.querySelectorAll('#related-list a')];
+  assert.equal(links.length, 1);
+  assert.equal(links[0].href, 'https://other.example/rail');
+  assert.equal(links[0].rel, 'noopener noreferrer');
+  assert.match(document.querySelector('#current-evidence-text').textContent, /delayed/);
+  dom.window.close();
+});
+
+test('shows provider setup state without inventing a position', async () => {
+  const dom = await openPopup({
+    article: { title: 'An article', publisher: 'Example News', url: 'https://news.example/article', article_text: 'A sufficiently long article body for the test.' },
+    analysis: { unavailable: true, reason: 'provider_not_configured' }
+  });
+  const { document } = dom.window;
+  assert.match(document.querySelector('#analysis-state').textContent, /not set up yet/);
+  assert.equal(document.querySelector('#position').textContent, '');
+  assert.equal(document.querySelector('#related-list').children.length, 0);
+  dom.window.close();
+});
+
+test('hides the weekly overview when there are no inspected articles', async () => {
+  const dom = await openPopup({
+    article: { title: 'An article', publisher: 'Example News', url: 'https://news.example/article', article_text: 'A sufficiently long article body for the test.' },
+    analysis: { unavailable: true, reason: 'provider_not_configured' }
+  });
+  assert.equal(dom.window.document.querySelector('#overview').hidden, true);
+  dom.window.close();
+});
+
+test('shows the weekly overview after an article has been inspected', async () => {
+  const dom = await openPopup({
+    history: [{ timestamp: Date.now(), surface: 'article', domain: 'example.com' }],
+    article: { title: 'An article', publisher: 'Example News', url: 'https://news.example/article', article_text: 'A sufficiently long article body for the test.' },
+    analysis: { unavailable: true, reason: 'provider_not_configured' }
+  });
+  assert.equal(dom.window.document.querySelector('#overview').hidden, false);
+  assert.equal(dom.window.document.querySelector('#article-count').textContent, '1');
+  dom.window.close();
+});

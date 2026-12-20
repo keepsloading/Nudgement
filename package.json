@@ -2,10 +2,18 @@
   "name": "nudgement",
   "private": true,
   "scripts": {
-    "test": "node --test tests/scoring.test.js tests/extractor.test.js"
+    "test": "node --test tests/scoring.test.js tests/extractor.test.js tests/popup.test.js",
+    "test:extension": "playwright test tests/extension.spec.js --workers=1",
+    "research:stance": "node research/run-local-nli.mjs",
+    "research:stance:eval": "node research/evaluate-stance.mjs",
+    "research:live-stance-eval": "node research/run-live-stance-eval.mjs",
+    "research:issue-match": "node research/run-issue-match.mjs",
+    "research:live-capture-match": "node research/run-live-capture-match.mjs"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@mozilla/readability": "^0.6.0",
+    "@playwright/test": "^1.66.0",
     "jsdom": "^29.1.1"
   }
 }
