@@ -1,35 +1,25 @@
 # Nudgement
 
-Nudgement is an international browser extension for echo-chamber detection in news reading. Open the popup on a news article to inspect the article's position on its issue and look for related coverage taking another position. The popup also keeps a local count of articles and sources you chose to inspect over the past seven days.
+Nudgement helps readers notice when their news diet is becoming one-sided by finding related coverage from another viewpoint.
 
-The extension does not collect pages in the background. When you open it on an article, it sends a bounded article excerpt to the local backend at `127.0.0.1`; that backend forwards the excerpt to the configured Gemini or Groq API and sends a search query to GDELT. Reading history is stored in `chrome.storage.local`. See [backend/README.md](backend/README.md) for the data flow and provider setup.
+## Install
 
-## Load the extension
+1. Open `chrome://extensions` and enable Developer mode.
+2. Choose **Load unpacked** and select `nudgement-extension/`.
 
-1. Open `chrome://extensions`.
-2. Turn on Developer mode.
-3. Choose **Load unpacked** and select `nudgement-extension/`.
+## Run
 
-## Project layout
+Create `backend/.env` from [`backend/.env.example`](backend/.env.example) and add both API keys. The backend tries Gemini first, then Groq if Gemini is unavailable.
 
-- `nudgement-extension/` — unpacked Chrome extension
-- `tests/` — scorer, extractor, and browser harness tests
-- `backend/` — local API for article viewpoint analysis
+```bash
+cd backend
+pip install -r requirements.txt
+python app.py
+```
 
-## Research
+When you open Nudgement on an article, its excerpt is sent to the local backend and then to the selected model provider. Reading history stays in local extension storage.
 
-- [Perspective-mix plan](docs/perspective-mix-plan.md)
-- [Local model findings](research/local-model-candidates.md)
-- [Provisional international stance corpus](research/stance-evaluation-corpus.json)
-- [Open-source inspiration](research/open-source-inspiration.md)
-- [Echochamber.ai XPI review](research/echochamber-ai-xpi-notes.md)
-- [Latest local capture audit](research/live-capture-audit.json)
-
-Run the article stance probe with `npm run research:live-stance-eval -- --model minilm` or `--model horizon`. It uses a temporary Chromium profile and local inference, and reports capture status plus aggregate metrics without storing article text.
-
-The extension popup uses a locally bundled Manrope font and keeps its reading history on the device.
-
-## Run tests
+## Test
 
 ```bash
 npm test
