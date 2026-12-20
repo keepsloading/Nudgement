@@ -18,6 +18,10 @@ from collections import OrderedDict
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+try:  # Package import for tests; direct import when running `python app.py`.
+    from .perspectives import ProviderFailure, ProviderUnavailable, analyze_article
+except ImportError:
+    from perspectives import ProviderFailure, ProviderUnavailable, analyze_article
 
 ENGINE_VERSION     = "nudgement-rules-2.0"
 STORAGE_DIR        = "storage"
@@ -34,6 +38,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
 CORS(app, origins=["chrome-extension://*"])
 os.makedirs(STORAGE_DIR, exist_ok=True)
 
@@ -171,6 +176,23 @@ def score_content(data, request_id):
 
 
 # ─── Routes ───────────────────────────────────────────────────────────────────
+@app.route("/api/perspectives", methods=["POST"])
+def perspectives():
+    """Analyze the currently open article and retrieve contrasting coverage."""
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"status": "unavailable", "reason": "invalid_request"}), 400
+    try:
+        return jsonify(analyze_article(payload))
+    except ProviderUnavailable as exc:
+        return jsonify({"status": "unavailable", "reason": str(exc)}), 503
+    except ProviderFailure as exc:
+        status = 504 if str(exc) == "upstream_unavailable" else 502
+        return jsonify({"status": "unavailable", "reason": str(exc)}), status
+    except ValueError as exc:
+        return jsonify({"status": "unavailable", "reason": str(exc)}), 400
+
+
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"status": "ok", "engine_version": ENGINE_VERSION})
