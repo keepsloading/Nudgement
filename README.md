@@ -1,3 +1,5 @@
+<img src="nudgement-extension/icons/nudgement-mark.svg" alt="Nudgement logo" width="40">
+
 # Nudgement
 
 Nudgement helps readers notice when their news diet is becoming one-sided by finding related coverage from another viewpoint.
@@ -25,5 +27,8 @@ python app.py
 ```bash
 npm test
 npm run test:extension
+npm run test:extension:live
 python -m unittest discover -s backend/tests
 ```
+
+The live extension test requires the local backend and provider keys in `backend/.env`.

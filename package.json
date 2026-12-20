@@ -4,6 +4,7 @@
   "scripts": {
     "test": "node --test tests/scoring.test.js tests/extractor.test.js tests/popup.test.js",
     "test:extension": "playwright test tests/extension.spec.js --workers=1",
+    "test:extension:live": "node tests/extension.live.js",
     "research:stance": "node research/run-local-nli.mjs",
     "research:stance:eval": "node research/evaluate-stance.mjs",
     "research:live-stance-eval": "node research/run-live-stance-eval.mjs",
