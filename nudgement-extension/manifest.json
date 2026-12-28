@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Nudgement",
-  "version": "1.0",
-  "description": "See which news sources make up your recent reading.",
+  "version": "2.0.0",
+  "description": "Spot one-sided news consumption.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
