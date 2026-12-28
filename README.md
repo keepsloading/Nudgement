@@ -1,4 +1,4 @@
-<img src="nudgement-extension/icons/nudgement-mark.svg" alt="Nudgement logo" width="40">
+<img src="nudgement-extension/icons/128.png" alt="Nudgement logo" width="40">
 
 # Nudgement
 

@@ -7,19 +7,18 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="frame">
   <header>
-    <a class="brand" href="#" aria-label="Nudgement home">
-      <img class="mark" src="icons/nudgement-mark.svg" alt="">
-      <span>Nudgement</span>
-    </a>
+    <div class="brand">
+      <div class="logo-mark" aria-hidden="true">NM</div>
+      <span class="brand-name">Nudgement</span>
+    </div>
     <button id="reload-btn" aria-label="Refresh article analysis" title="Refresh">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 8A6.6 6.6 0 1 0 17 11M16.4 3.7V8H12"/></svg>
     </button>
   </header>
 
   <main>
-    <section class="analysis" aria-live="polite" aria-busy="true">
+    <section class="analysis card" aria-live="polite" aria-busy="true">
       <h1>Article</h1>
       <p id="analysis-state" class="state">Checking this page…</p>
       <div id="article-result" hidden>
@@ -40,7 +39,7 @@
       </div>
     </section>
 
-    <details id="overview" class="overview" hidden>
+    <details id="overview" class="overview card" hidden>
       <summary>This week</summary>
       <div class="summary-row">
         <div><strong id="article-count">0</strong><span>articles</span></div>
@@ -52,8 +51,6 @@
 
     <p id="error-msg" class="error-msg" hidden></p>
   </main>
-  </div>
-
   <script src="popup.js"></script>
 </body>
 </html>
