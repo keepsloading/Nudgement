@@ -2,84 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nudgement</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-
-  <!-- Header -->
   <header>
     <div class="brand">
-      <div class="logo-mark">NM</div>
+      <div class="logo-mark" aria-hidden="true">NM</div>
       <span class="brand-name">Nudgement</span>
     </div>
-    <button id="reload-btn" title="Re-analyse this page" aria-label="Re-analyse">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="23 4 23 10 17 10"></polyline>
-        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-      </svg>
+    <button id="reload-btn" aria-label="Refresh article analysis" title="Refresh">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 8A6.6 6.6 0 1 0 17 11M16.4 3.7V8H12"/></svg>
     </button>
   </header>
 
-  <!-- Loading -->
-  <div id="loading">
-    <div class="spinner"></div>
-    <p>Reading the page…</p>
-  </div>
-
-  <!-- Error -->
-  <div id="error-state" hidden>
-    <div class="error-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"></circle>
-        <line x1="12" y1="8" x2="12" y2="12"></line>
-        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-      </svg>
-    </div>
-    <p id="error-msg"></p>
-    <p class="error-hint">Nudgement works on regular web pages — try a news site, YouTube, or Reddit.</p>
-  </div>
-
-  <!-- Main content -->
-  <main id="content" hidden>
-
-    <!-- Page info bar -->
-    <div class="page-bar">
-      <span class="page-surface" id="page-surface"></span>
-      <span class="page-name" id="page-name"></span>
-    </div>
-
-    <!-- Nudgemeter: current page dimensions -->
-    <section class="card" id="nudgemeter-section">
-      <div class="card-header">
-        <span class="section-label">NUDGEMETER</span>
-        <span class="section-sub" id="nudgemeter-score-label"></span>
+  <main>
+    <section class="analysis card" aria-live="polite" aria-busy="true">
+      <h1>Article</h1>
+      <p id="analysis-state" class="state">Checking this page…</p>
+      <div id="article-result" hidden>
+        <p id="article-title" class="article-title"></p>
+        <p id="article-publisher" class="article-publisher"></p>
+        <div id="position-block" class="position-block" hidden>
+          <p id="issue" class="issue"></p>
+          <p class="position-line"><span id="position" class="position"></span></p>
+          <details id="current-evidence" class="evidence" hidden>
+            <summary>Evidence</summary>
+            <p id="current-evidence-text"></p>
+          </details>
+        </div>
+        <section id="related-section" class="related" hidden>
+          <h2>Related coverage</h2>
+          <button id="find-related" type="button">Find another viewpoint</button>
+          <p class="pattern-note">Checks your history first, then searches online.</p>
+          <p id="related-origin" class="pattern-note" hidden></p>
+          <ul id="related-list" class="related-list"></ul>
+        </section>
       </div>
-      <div id="dimension-bars"></div>
-      <p class="nudge-summary" id="nudge-summary"></p>
     </section>
 
-    <!-- 7-day diet -->
-    <section class="card" id="history-section">
-      <div class="card-header">
-        <span class="section-label">YOUR PAST 7 DAYS</span>
-        <span class="section-sub" id="history-count"></span>
+    <details id="overview" class="overview card" open hidden>
+      <summary>Reading patterns · 7 days</summary>
+      <div class="summary-row">
+        <div><strong id="article-count">0</strong><span>articles</span></div>
+        <div id="source-total"><strong id="source-count">0</strong><span>sources</span></div>
       </div>
-      <div class="day-dots" id="day-dots"></div>
-      <p class="history-summary" id="history-summary"></p>
-    </section>
+      <p id="source-pattern" class="pattern-note" hidden></p>
+      <p id="pattern-coverage" class="pattern-note"></p>
+      <div id="sources-heading" class="section-heading"><h2>Sources</h2></div>
+      <ul id="source-list" class="source-list"></ul>
+      <section id="patterns" class="section-heading" hidden>
+        <h2>Viewpoints on the same issue</h2>
+        <p class="pattern-note">Based on articles recorded in the last 7 days. Only matching claims are compared.</p>
+        <div id="pattern-list"></div>
+      </section>
+      <p id="pattern-empty" class="pattern-note"></p>
+    </details>
 
-    <!-- What nudged you -->
-    <section class="card" id="signals-section">
-      <div class="card-header">
-        <span class="section-label">WHAT NUDGED YOU</span>
-      </div>
-      <div id="signal-list"></div>
-      <div class="explanations" id="explanations"></div>
-    </section>
-
+    <p id="error-msg" class="error-msg" hidden></p>
+    <details class="tracking card">
+      <summary>Tracking settings</summary>
+      <label><input id="auto-track" type="checkbox"> Track articles automatically</label>
+      <p class="pattern-note">When enabled, articles visible for at least 5 seconds are recorded here. Position checks send the excerpt and up to 12 recent claim labels to your AI provider. Article history stays in this browser.</p>
+      <button id="clear-history" type="button">Clear reading history</button>
+      <p id="tracking-message" class="pattern-note" role="status"></p>
+    </details>
   </main>
-
+  <script src="reading-patterns.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

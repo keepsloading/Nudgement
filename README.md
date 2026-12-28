@@ -1,59 +1,28 @@
+<img src="nudgement-extension/icons/128.png" alt="Nudgement logo" width="40">
+
 # Nudgement
 
-A Chrome extension that shows how your online content slowly nudges your attention and worldview.
+A Chrome extension that helps you spot one-sided news consumption.
 
-![Nudgement icon](https://raw.githubusercontent.com/keepsloading/Nudgement/main/nudgement-extension/icons/128.png)
+![Nudgement popup showing an article position and seven-day viewpoint comparisons](docs/nudgement-demo.png)
 
-**Links:** [Install it](#run-locally)
-
-## Overview
-
-Nudgement tracks what kinds of content you read across 8 topic dimensions and builds a personal exposure profile from your browsing.
-
-Every page you visit is shaped by someone's intent to provoke, sell, alarm or entertain. Over time, a steady diet of one kind of content shifts what feels normal, urgent or true. Nudgement makes that drift visible so you can see the shape of what you read.
+Demo uses fictional articles and a simulated analysis provider.
 
 ## How it works
 
-1. **Extraction:** `extractor.js` pulls the main readable text from a page using four fallback strategies: targeted DOM selectors, Mozilla Readability, adaptive ranked candidates, and a clean body fallback. The surface type (article, video, social or page) is detected automatically.
-2. **Scoring:** `scorer.js` runs 14 tactic signal patterns (clickbait, fear appeal, outrage, false urgency and so on) against the text, then maps those signals to 8 topic dimensions using keyword detection. A page with fear-appeal signals and health keywords scores high on Health. The same signals on a finance article score high on Finance.
-3. **History:** Every result is added to a local store in `chrome.storage.local`. The popup reads the past 7 days to build your weekly profile. The store is capped at 500 entries, and the oldest are removed first.
-4. **Badge:** The extension badge shows the Nudgemeter score (0-100) for the current page, colored green, amber or red.
+Open the popup on a news article to check its position on a specific claim. Enable **Tracking settings → Track articles automatically** to include articles visible for at least five seconds. Automatic tracking is off by default. Nudgement stores articles and their positions in local extension storage. The seven-day view compares positions on matching claims and shows source concentration.
 
-The 8 Nudgemeter dimensions:
+Position checks send the article excerpt and up to 12 recent claim labels through the local backend to the configured model provider. Article URLs and reading history are stored in the browser. Use **Clear reading history** to remove them.
 
-| Dimension | What it reflects |
-|---|---|
-| **Outrage** | Content relying on anger, moral indignation or scandal framing |
-| **Politics** | Politically coded content regardless of leaning |
-| **Health** | Health anxiety, wellness claims, medical fear content |
-| **Finance** | Market fear, economic anxiety, money urgency |
-| **Consumerism** | Shopping pressure, FOMO, product promotion |
-| **AI & Tech** | Tech hype cycles, AI doomism, startup culture |
-| **Productivity** | Self-optimisation pressure, hustle culture, life hacking |
-| **Entertainment** | Celebrity gossip, viral content, pop culture |
+Comparisons require three articles on the same claim. The model can match a new article to a recent claim; local comparisons use the resulting claim labels. Matching can be imperfect. Counts describe recorded articles and do not establish that a reader is in an echo chamber.
 
-## Features
+Choose **Find another viewpoint** to check your history for a contrasting article on the same claim. If none is available, Nudgement searches GDELT and may send candidate article text to the configured model provider. Online search is optional and can be unavailable.
 
-- **Nudgemeter:** Scores the current page across the 8 dimensions and shows which ones dominate.
-- **7-Day Diet:** Tracks your content history locally and shows how your exposure was spread over the past week.
-- **Nudge Signals:** Highlights the phrases that triggered the analysis, with plain-language explanations.
-- **Local and private:** All analysis happens on your device using pattern matching. Nothing leaves your browser.
+## Setup
 
-## Built with
-
-A Chrome extension (Manifest V3) written in JavaScript, with Mozilla Readability for text extraction and an optional Flask backend.
-
-## Run locally
-
-1. Clone or download this repository.
-2. Open `chrome://extensions/` in Chrome.
-3. Turn on Developer Mode (top-right corner).
-4. Click **Load unpacked** and select the `nudgement-extension/` folder.
-5. Visit any webpage and click the extension icon.
-
-**Tests:** Run `npm test`. The tests cover `nudgemeter_score` ranges and `nudge_profile` dimension outputs across 15 content scenarios, including neutral articles, political outrage, health fear appeals, finance urgency, AI hype and entertainment clickbait.
-
-**Optional backend:** A small Flask backend in `backend/` mirrors the JS scoring and supports opt-in history storage. The extension runs fully offline without it.
+1. Open `chrome://extensions` and enable Developer mode.
+2. Choose **Load unpacked** and select `nudgement-extension/`.
+3. Add both API keys in `backend/.env` using [`backend/.env.example`](backend/.env.example). Gemini is tried first, then Groq if Gemini is unavailable.
 
 ```bash
 cd backend
@@ -61,34 +30,17 @@ pip install -r requirements.txt
 python app.py
 ```
 
-`torch` and `transformers` were removed from the backend requirements. They were listed as future dependencies in the original hackathon build but never used, and the current scorer is regex-based. Future ML improvements should use WASM-based models (ONNX Runtime Web, TensorFlow.js) that run inside the extension itself, so it stays local-first with no heavy installs.
+`boundier-extension/` is the old build. Load `nudgement-extension/` for current development.
 
-**Project structure:**
+## Test
 
-```
-nudgement-extension/     <- load this as an unpacked extension
-  manifest.json
-  Readability.js         <- Mozilla Readability (bundled)
-  extractor.js           <- text extraction pipeline
-  scorer.js              <- tactic signals + dimension scoring
-  content.js             <- injected into every page
-  background.js          <- service worker, cache, history
-  popup.html / css / js  <- extension popup UI
-
-backend/                 <- optional Flask backend
-  app.py
-  requirements.txt
-
-tests/
-  eval_cases.json        <- 15 scored content scenarios
-  scoring.test.js        <- scorer unit tests
-  extractor.test.js      <- extractor unit tests
+```bash
+npm test
+npm run test:extension
+npm run test:extension:live
+python -m unittest discover -s backend/tests
 ```
 
-## Contributing
+The live extension test requires the local backend and provider keys in `backend/.env`.
 
-Issues and PRs are welcome. The easiest place to start is `scorer.js`: you can improve the 14 tactic signal patterns and the keyword lists for each dimension without touching anything else. Keep `backend/app.py` in sync with `scorer.js` when you change signal weights or add patterns.
-
-## Notes
-
-**About the name:** This project was originally built as **Boundier** at an IIT Bombay hackathon. That name moved to a separate project (an autonomous Discord bot), and this one was briefly renamed **Cognitive Firewall** as a placeholder. It is now **Nudgement**, which fits what it does better.
+Regenerate the demo with `node scripts/capture-demo.js`.

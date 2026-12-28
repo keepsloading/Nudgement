@@ -1,246 +1,310 @@
-/**
- * Nudgement — background service worker
- * Handles: analysis queue, 7-day result cache, history persistence,
- *          nudge profile aggregation, optional backend routing.
- *
- * Preserved from original hackathon build (Boundier/IIT Bombay).
- * Changes: renamed globals, added history persistence, get_history /
- *          get_nudge_profile / clear_history message handlers,
- *          async processQueue with optional backend fallback.
- */
-importScripts('scorer.js');
+importScripts('reading-patterns.js');
 
-const { ENGINE_VERSION, DIMENSION_KEYS, scoreContent } = self.NudgementScorer;
+const HISTORY_KEY = 'nudge_history';
+const HISTORY_MAX = 500;
+const EXCERPT_MAX_CHARS = 9000;
+const PERSPECTIVES_API = 'http://127.0.0.1:5000/api/perspectives';
+const AUTO_TRACK_KEY = 'auto_track_articles';
+let historyWriteQueue = Promise.resolve();
+const pendingArticles = new Map();
+let automaticQueue = Promise.resolve();
+let trackingGeneration = 0;
 
-const CACHE_TTL_MS   = 7 * 24 * 60 * 60 * 1000;  // 7 days
-const HISTORY_MAX    = 500;                         // FIFO cap
-const HISTORY_KEY    = 'nudge_history';
-const HISTORY_DAYS   = 7;
-const BACKEND_URL_KEY = 'nudgement_backend_url';   // optional: url of the api-server
-
-const requestQueue = [];
-let isProcessing = false;
-
-// ─── Badge helpers ────────────────────────────────────────────────────────────
-function getBadgeColor(score) {
-  if (score <= 35) return '#10B981';  // green
-  if (score <= 65) return '#F59E0B';  // amber
-  return '#EF4444';                   // red
-}
-
-function setBadge(text, color, tabId) {
-  if (!tabId) return;
-  chrome.tabs.get(tabId, (tab) => {
-    if (chrome.runtime.lastError || !tab) return;
-    const score = Number(text);
-    if (!Number.isFinite(score)) {
-      chrome.action.setBadgeText({ text: '', tabId });
-      return;
-    }
-    chrome.action.setBadgeBackgroundColor({ color, tabId });
-    chrome.action.setBadgeText({ text: String(score), tabId });
-  });
-}
-
-function updateBadge(result, tabId) {
-  const score = Number(result?.nudgemeter_score);
-  if (Number.isFinite(score)) {
-    setBadge(score, getBadgeColor(score), tabId);
-  } else {
-    setBadge('', '#9ca3af', tabId);
-  }
-}
-
-// ─── Utilities ────────────────────────────────────────────────────────────────
-function cleanText(value) { return (value || '').replace(/\s+/g, ' ').trim(); }
-function formatHost(host) { return cleanText(host || '').replace(/^www\./, '') || 'This page'; }
-
-function normalizeIncomingMessage(msg) {
-  return {
-    headline:   cleanText(msg.headline),
-    byline:     cleanText(msg.byline),
-    snippet:    cleanText(msg.snippet),
-    url:        msg.url || '',
-    host:       msg.host || '',
-    site_name:  cleanText(msg.site_name),
-    page_title: cleanText(msg.page_title),
-    surface:    msg.surface || 'page',
-    word_count: msg.word_count || 0,
-    hash:       msg.hash
-  };
-}
-
-// ─── History helpers ──────────────────────────────────────────────────────────
-function appendHistory(result, content) {
-  const entry = {
-    timestamp:        Date.now(),
-    url:              content.url,
-    domain:           content.host,
-    surface:          content.surface,
-    title:            result.page_title || result.site_name || content.host,
-    nudge_profile:    result.nudge_profile || {},
-    nudgemeter_score: result.nudgemeter_score
-  };
-
-  chrome.storage.local.get([HISTORY_KEY], (items) => {
-    const history = Array.isArray(items[HISTORY_KEY]) ? items[HISTORY_KEY] : [];
-    history.push(entry);
-    const trimmed = history.length > HISTORY_MAX ? history.slice(history.length - HISTORY_MAX) : history;
-    chrome.storage.local.set({ [HISTORY_KEY]: trimmed });
-  });
-}
-
-function aggregateProfile(history, days = HISTORY_DAYS) {
-  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
-  const recent = history.filter(e => e.timestamp >= cutoff);
-  if (!recent.length) return { entryCount: 0, days };
-
-  const sums = Object.fromEntries(DIMENSION_KEYS.map(k => [k, 0]));
-  for (const entry of recent) {
-    for (const k of DIMENSION_KEYS) {
-      sums[k] += (entry.nudge_profile?.[k] || 0);
-    }
-  }
-  const averages = Object.fromEntries(DIMENSION_KEYS.map(k => [k, Math.round(sums[k] / recent.length)]));
-  return { ...averages, entryCount: recent.length, days };
-}
-
-// ─── Optional backend call ────────────────────────────────────────────────────
-/**
- * Try to score content via the configured api-server backend.
- * Returns null if the backend is unreachable, returns an invalid result,
- * or times out — the caller falls back to local scoring.
- */
-async function tryBackend(content, backendUrl) {
+function validArticleRequest(article) {
+  if (!article || typeof article !== 'object') return false;
   try {
-    const url = backendUrl.replace(/\/$/, '') + '/api/analyze';
-    const response = await fetch(url, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(content),
-      signal:  AbortSignal.timeout(4000)
-    });
-    if (!response.ok) return null;
-    const result = await response.json();
-    // Validate the response has at minimum a numeric score
-    if (!Number.isFinite(Number(result?.nudgemeter_score))) return null;
-    return result;
+    const url = new URL(article.url);
+    return ['http:', 'https:'].includes(url.protocol) &&
+      typeof article.title === 'string' && article.title.trim().length > 0 &&
+      typeof article.article_text === 'string' && article.article_text.trim().length >= 80 &&
+      article.article_text.length <= EXCERPT_MAX_CHARS;
   } catch {
-    return null;
+    return false;
   }
 }
 
-// ─── Analysis queue processor ─────────────────────────────────────────────────
-async function processQueueItem({ msg, tabId, sendResponse, requestId }) {
-  const content = normalizeIncomingMessage(msg);
-
-  if (!content.hash || (!content.headline && !content.snippet)) {
-    setBadge('', '#9ca3af', tabId);
-    sendResponse({ error: 'Missing required fields: hash and text', request_id: requestId });
-    return;
-  }
-
-  const cacheKey = `analysis:${content.hash}`;
-
-  // Read cache and backend URL together
-  const storageItems = await chrome.storage.local.get([cacheKey, BACKEND_URL_KEY]);
-  const cached     = storageItems[cacheKey];
-  const backendUrl = (storageItems[BACKEND_URL_KEY] || '').trim();
-
-  // Return cache hit if fresh and from the current engine version
-  if (cached && cached.engine_version === ENGINE_VERSION && (Date.now() - cached.cached_at) < CACHE_TTL_MS) {
-    const result = { ...cached, request_id: requestId };
-    updateBadge(result, tabId);
-    sendResponse(result);
-    return;
-  }
-
-  // Try backend if a URL is configured; fall back to local scoring
-  let result = backendUrl ? await tryBackend(content, backendUrl) : null;
-  if (!result) {
-    result = scoreContent(
-      { ...content, site_name: content.site_name || formatHost(content.host) },
-      requestId
-    );
-  } else {
-    result.request_id = requestId;
-    result.source = result.source || 'backend';
-  }
-
-  await chrome.storage.local.set({ [cacheKey]: { ...result, cached_at: Date.now() } });
-  updateBadge(result, tabId);
-  appendHistory(result, content);   // fire-and-forget
-  sendResponse(result);
+function cleanPerspectiveResult(data) {
+  const positions = new Set(['supports', 'opposes', 'mixed', 'unclear']);
+  if (data?.status !== 'ready' || !data.current || !positions.has(data.current.position)) return null;
+  const safeUrl = (value) => {
+    try {
+      const url = new URL(value);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    } catch { return ''; }
+  };
+  const alternatives = Array.isArray(data.alternatives) ? data.alternatives.slice(0, 8).map((item) => ({
+    title: cleanText(item?.title).slice(0, 220),
+    publisher: cleanText(item?.publisher).slice(0, 100),
+    url: safeUrl(item?.url),
+    position: positions.has(item?.position) ? item.position : 'unclear',
+    evidence: cleanText(item?.evidence).slice(0, 500)
+  })).filter((item) => item.title && item.url) : [];
+  return {
+    status: 'ready',
+    issue: cleanText(data.issue).slice(0, 240),
+    search_query: cleanText(data.search_query).slice(0, 200),
+    related_status: ['ready', 'unavailable', 'not_applicable', 'not_requested'].includes(data.related_status) ? data.related_status : 'ready',
+    current: {
+      position: data.current.position,
+      evidence: cleanText(data.current.evidence).slice(0, 500)
+    },
+    alternatives
+  };
 }
 
-async function processQueue() {
-  if (isProcessing || requestQueue.length === 0) return;
-  isProcessing = true;
+function cleanText(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+function articleUrl(value) {
   try {
-    await processQueueItem(requestQueue.shift());
-  } catch (err) {
-    console.error('Nudgement: processQueue error:', err);
-  } finally {
-    isProcessing = false;
-    processQueue();
+    const url = new URL(value);
+    url.hash = '';
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|ref$)/i.test(key)) url.searchParams.delete(key);
+    }
+    return url.href;
+  } catch {
+    return value || '';
   }
 }
 
-// ─── Message router ───────────────────────────────────────────────────────────
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+function recordArticle(message) {
+  const entry = {
+    timestamp: Date.now(),
+    url: articleUrl(message.url),
+    domain: cleanText(message.host).replace(/^www\./, ''),
+    surface: message.surface || 'page',
+    title: cleanText(message.headline || message.page_title || message.host),
+    publisher: cleanText(message.site_name || message.host),
+    author: cleanText(message.byline),
+    publishedAt: cleanText(message.published_time),
+    language: cleanText(message.language),
+    excerpt: cleanText(message.snippet || message.excerpt).slice(0, EXCERPT_MAX_CHARS),
+    extractionMethod: cleanText(message.extraction_debug?.extraction_strategy_used)
+  };
 
-  // Trigger a new analysis
-  if (msg.action === 'analyze') {
-    requestQueue.push({ msg, tabId: sender.tab?.id, sendResponse, requestId: crypto.randomUUID() });
-    processQueue();
+  const write = historyWriteQueue.then(async () => {
+    const items = await new Promise((resolve, reject) => chrome.storage.local.get([HISTORY_KEY], (result) => {
+      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+      else resolve(result);
+    }));
+    const history = Array.isArray(items[HISTORY_KEY]) ? items[HISTORY_KEY] : [];
+    const existingIndex = history.findIndex((item) => item.url && item.url === entry.url);
+    if (existingIndex >= 0) {
+      const [existing] = history.splice(existingIndex, 1);
+      history.push({
+        ...existing,
+        ...entry,
+        perspective: existing.excerpt === entry.excerpt ? existing.perspective : undefined,
+        firstSeen: existing.firstSeen || existing.timestamp,
+        visitCount: (existing.visitCount || 1) + 1
+      });
+    } else {
+      entry.firstSeen = entry.timestamp;
+      entry.visitCount = 1;
+      history.push(entry);
+    }
+    await new Promise((resolve, reject) => chrome.storage.local.set({ [HISTORY_KEY]: history.slice(-HISTORY_MAX) }, () => {
+      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+      else resolve();
+    }));
+  });
+  historyWriteQueue = write.catch((error) => console.error('Nudgement: failed to update local history:', error));
+  return write;
+}
+
+function savePerspective(url, p) {
+  const write = historyWriteQueue.then(async () => {
+    const items = await chrome.storage.local.get([HISTORY_KEY]);
+    const history = Array.isArray(items[HISTORY_KEY]) ? items[HISTORY_KEY] : [];
+    const entry = history.find(item => item.url === articleUrl(url) && item.surface === 'article');
+    if (!entry) return false;
+    entry.perspective = {
+      issue: cleanText(p.issue).slice(0, 240),
+      position: p.position,
+      evidence: cleanText(p.evidence).slice(0, 500),
+      search_query: cleanText(p.search_query).slice(0, 200)
+    };
+    await chrome.storage.local.set({ [HISTORY_KEY]: history });
+    return true;
+  });
+  historyWriteQueue = write.catch(() => {});
+  return write;
+}
+
+async function analyzePerspective(article) {
+  if (!validArticleRequest(article)) return { unavailable: true, reason: 'invalid-article' };
+  const key = articleUrl(article.url);
+  const existing = pendingArticles.get(key);
+  if (existing) return existing;
+  const request = (async () => {
+    const items = await chrome.storage.local.get([HISTORY_KEY]);
+    const cached = (items[HISTORY_KEY] || []).find(item =>
+      item.url === key && item.excerpt === cleanText(article.article_text) && item.perspective?.issue
+    );
+    if (cached) {
+      const p = cached.perspective;
+      const result = cleanPerspectiveResult({
+        status: 'ready', issue: p.issue, search_query: p.search_query,
+        current: p, related_status: 'not_requested', alternatives: []
+      });
+      if (result) return { result };
+    }
+    const knownIssues = [];
+    const seenIssues = new Set();
+    for (const entry of [...(items[HISTORY_KEY] || [])].reverse()) {
+      const issue = cleanText(entry.perspective?.issue).slice(0, 240);
+      const key = issue.toLowerCase();
+      if (entry.url !== articleUrl(article.url) && issue && !seenIssues.has(key)) {
+        seenIssues.add(key);
+        knownIssues.push(issue);
+        if (knownIssues.length === 12) break;
+      }
+    }
+    try {
+      const response = await fetch(PERSPECTIVES_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          url: article.url, title: article.title,
+          language: cleanText(article.language).slice(0, 35), article_text: article.article_text,
+          known_issues: knownIssues
+        }),
+        signal: AbortSignal.timeout(60000), redirect: 'error'
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return { unavailable: true, reason: data?.reason === 'provider_not_configured' ? 'provider_not_configured' : 'service_unavailable' };
+      const result = cleanPerspectiveResult(data);
+      return result ? { result } : { unavailable: true, reason: 'invalid_response' };
+    } catch (error) {
+      return { unavailable: true, reason: error?.name === 'TimeoutError' ? 'timeout' : 'service_unavailable' };
+    }
+  })();
+  pendingArticles.set(key, request);
+  try { return await request; } finally { pendingArticles.delete(key); }
+}
+
+async function trackArticleFromTab(tabId, expectedUrl, generation) {
+  const settings = await chrome.storage.local.get([AUTO_TRACK_KEY]);
+  if (settings[AUTO_TRACK_KEY] !== true || generation !== trackingGeneration) return;
+  let response;
+  try { response = await chrome.tabs.sendMessage(tabId, { action: 'get_current_article' }); } catch { return; }
+  const article = response?.article;
+  if (!validArticleRequest(article) || article.surface !== 'article' || !article.host ||
+      articleUrl(article.url) !== articleUrl(expectedUrl) || generation !== trackingGeneration) return;
+  await recordArticle({ ...article, headline: article.title, site_name: article.publisher, snippet: article.article_text });
+  const task = automaticQueue.then(async () => {
+    const current = await chrome.storage.local.get([AUTO_TRACK_KEY]);
+    if (!current[AUTO_TRACK_KEY] || generation !== trackingGeneration) return;
+    const analysis = await analyzePerspective(article);
+    if (analysis.result && generation === trackingGeneration) {
+      await savePerspective(article.url, {
+        issue: analysis.result.issue, search_query: analysis.result.search_query, ...analysis.result.current
+      });
+    }
+  });
+  automaticQueue = task.catch(() => {});
+  await task;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.action === 'article_available') {
+    if (!Number.isInteger(sender.tab?.id)) { sendResponse({ ok: false }); return false; }
+    const task = trackArticleFromTab(sender.tab.id, sender.url, trackingGeneration);
+    task.then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.action === 'get_tracking') {
+    chrome.storage.local.get([AUTO_TRACK_KEY]).then(items => sendResponse({ enabled: items[AUTO_TRACK_KEY] === true }), () => sendResponse({ enabled: false }));
+    return true;
+  }
+  if (message?.action === 'set_tracking') {
+    if (message.enabled !== true) trackingGeneration++;
+    chrome.storage.local.set({ [AUTO_TRACK_KEY]: message.enabled === true }).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.action === 'analyze_perspectives') {
+    analyzePerspective(message.article).then(sendResponse, () => sendResponse({ unavailable: true, reason: 'service_unavailable' }));
     return true;
   }
 
-  // Return a cached analysis result by hash
-  if (msg.action === 'get_analysis') {
-    const hash = msg.hash;
-    if (!hash) { sendResponse({ error: 'Missing hash.' }); return false; }
-    const cacheKey = `analysis:${hash}`;
-    chrome.storage.local.get([cacheKey], (items) => sendResponse({ result: items[cacheKey] || null }));
+  if (message?.action === 'find_related') {
+    const { issue, position, query, url } = message;
+    if (typeof issue !== 'string' || !['supports', 'opposes'].includes(position) || typeof query !== 'string') {
+      sendResponse({ unavailable: true });
+      return false;
+    }
+    (async () => {
+      const items = await chrome.storage.local.get([HISTORY_KEY]);
+      const opposite = position === 'supports' ? 'opposes' : 'supports';
+      const local = (items[HISTORY_KEY] || []).filter(entry =>
+        entry.url !== articleUrl(url) && entry.perspective?.position === opposite &&
+        entry.perspective.evidence &&
+        NudgementReadingPatterns.issueKey(entry.perspective.issue) === NudgementReadingPatterns.issueKey(issue)
+      ).map(entry => ({
+        title: entry.title, publisher: entry.publisher || entry.domain, url: entry.url,
+        position: opposite, evidence: entry.perspective.evidence
+      }));
+      if (local.length) {
+        const cleaned = cleanPerspectiveResult({ status: 'ready', issue, current: { position },
+          alternatives: local, related_status: 'ready' });
+        return { related: { alternatives: cleaned.alternatives, related_status: 'ready', source: 'history' } };
+      }
+      if (!query.trim()) return { unavailable: true };
+      const response = await fetch('http://127.0.0.1:5000/api/related', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ issue, position, query, url }),
+        signal: AbortSignal.timeout(60000),
+        redirect: 'error'
+      });
+      if (!response.ok) throw new Error('Related coverage unavailable');
+      const data = await response.json();
+      const cleaned = cleanPerspectiveResult({
+        status: 'ready', issue, current: { position }, ...data
+      });
+      return cleaned ? { related: {
+        alternatives: cleaned.alternatives, related_status: cleaned.related_status, source: 'search'
+      } } : { unavailable: true };
+    })().then(sendResponse, () => sendResponse({ unavailable: true }));
     return true;
   }
 
-  // Return raw history array
-  if (msg.action === 'get_history') {
+  if (message.action === 'analyze') {
+    if (message.surface === 'article' && message.url && message.host && (message.headline || message.snippet)) {
+      recordArticle(message).then(
+        () => sendResponse({ ok: true }),
+        () => sendResponse({ error: 'Could not save this article locally.' })
+      );
+      return true;
+    }
+    sendResponse({ ok: false, skipped: true });
+    return false;
+  }
+
+  if (message.action === 'save_perspective') {
+    const p = message.perspective;
+    if (!p || typeof p.issue !== 'string' || !['supports', 'opposes', 'mixed', 'unclear'].includes(p.position)) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    savePerspective(message.url, p).then(ok => sendResponse({ ok }), () => sendResponse({ ok: false }));
+    return true;
+  }
+
+  if (message.action === 'get_history') {
     chrome.storage.local.get([HISTORY_KEY], (items) => {
       sendResponse({ history: items[HISTORY_KEY] || [] });
     });
     return true;
   }
 
-  // Return aggregated 7-day nudge profile
-  if (msg.action === 'get_nudge_profile') {
-    const days = msg.days || HISTORY_DAYS;
-    chrome.storage.local.get([HISTORY_KEY], (items) => {
-      const history = items[HISTORY_KEY] || [];
-      sendResponse({ profile: aggregateProfile(history, days) });
-    });
-    return true;
-  }
-
-  // Clear all history
-  if (msg.action === 'clear_history') {
-    chrome.storage.local.remove([HISTORY_KEY], () => sendResponse({ ok: true }));
-    return true;
-  }
-
-  // Configure backend URL (empty string to disable)
-  if (msg.action === 'set_backend_url') {
-    const url = (msg.url || '').trim();
-    chrome.storage.local.set({ [BACKEND_URL_KEY]: url }, () => sendResponse({ ok: true, url }));
-    return true;
-  }
-
-  // Return currently configured backend URL
-  if (msg.action === 'get_backend_url') {
-    chrome.storage.local.get([BACKEND_URL_KEY], (items) => {
-      sendResponse({ url: items[BACKEND_URL_KEY] || '' });
-    });
+  if (message.action === 'clear_history') {
+    trackingGeneration++;
+    const clear = historyWriteQueue.then(() => chrome.storage.local.remove([HISTORY_KEY]));
+    historyWriteQueue = clear.catch(() => {});
+    clear.then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
     return true;
   }
 });
