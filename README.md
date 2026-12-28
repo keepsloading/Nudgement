@@ -2,11 +2,15 @@
 
 # Nudgement
 
-Nudgement helps readers notice when their news diet is becoming one-sided by finding related coverage from another viewpoint.
+Nudgement helps readers notice when their inspected news coverage is one-sided.
 
 ## How it works
 
-Open the popup on a news article. Nudgement checks the article's position on its issue and looks for coverage taking another position. Its excerpt goes through the local backend to the configured model provider; reading history stays in local extension storage.
+Open the popup on a news article to check its position on a specific claim. The excerpt goes through the local backend to the configured model provider. Nudgement stores inspected articles and their positions in local extension storage. The seven-day view compares positions on matching claims and shows source concentration. It only includes articles opened through the popup.
+
+Comparisons require three articles on the same claim. Claim matching uses normalized text, so differently worded claims may remain separate. The counts describe inspected articles and do not establish that a reader is in an echo chamber.
+
+Choose **Find another viewpoint** to search for contrasting coverage. This sends the search query to GDELT and may send candidate article text to the configured model provider. Search is optional and can be unavailable.
 
 ## Setup
 

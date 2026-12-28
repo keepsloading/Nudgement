@@ -35,8 +35,9 @@ function cleanPerspectiveResult(data) {
   })).filter((item) => item.title && item.url) : [];
   return {
     status: 'ready',
-    issue: cleanText(data.issue).slice(0, 220),
-    related_status: ['ready', 'unavailable', 'not_applicable'].includes(data.related_status) ? data.related_status : 'ready',
+    issue: cleanText(data.issue).slice(0, 240),
+    search_query: cleanText(data.search_query).slice(0, 200),
+    related_status: ['ready', 'unavailable', 'not_applicable', 'not_requested'].includes(data.related_status) ? data.related_status : 'ready',
     current: {
       position: data.current.position,
       evidence: cleanText(data.current.evidence).slice(0, 500)
@@ -46,7 +47,7 @@ function cleanPerspectiveResult(data) {
 }
 
 function cleanText(value) {
-  return (value || '').replace(/\s+/g, ' ').trim();
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
 function articleUrl(value) {
@@ -89,6 +90,7 @@ function recordArticle(message) {
       history.push({
         ...existing,
         ...entry,
+        perspective: existing.excerpt === entry.excerpt ? existing.perspective : undefined,
         firstSeen: existing.firstSeen || existing.timestamp,
         visitCount: (existing.visitCount || 1) + 1
       });
@@ -119,7 +121,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         url: message.article.url,
         title: message.article.title,
         language: cleanText(message.article.language).slice(0, 35),
-        article_text: message.article.article_text
+        article_text: message.article.article_text,
+        include_related: message.include_related === true
       }),
       signal: AbortSignal.timeout(60000),
       redirect: 'error'
@@ -140,6 +143,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.action === 'find_related') {
+    const { issue, position, query, url } = message;
+    if (typeof issue !== 'string' || !['supports', 'opposes'].includes(position) || typeof query !== 'string') {
+      sendResponse({ unavailable: true });
+      return false;
+    }
+    fetch('http://127.0.0.1:5000/api/related', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ issue, position, query, url }),
+      signal: AbortSignal.timeout(60000),
+      redirect: 'error'
+    }).then(async response => {
+      if (!response.ok) throw new Error('Related coverage unavailable');
+      const data = await response.json();
+      const cleaned = cleanPerspectiveResult({
+        status: 'ready', issue, current: { position }, ...data
+      });
+      sendResponse(cleaned ? { related: {
+        alternatives: cleaned.alternatives, related_status: cleaned.related_status
+      } } : { unavailable: true });
+    }).catch(() => sendResponse({ unavailable: true }));
+    return true;
+  }
+
   if (message.action === 'analyze') {
     if (message.surface === 'article' && message.url && message.host && (message.headline || message.snippet)) {
       recordArticle(message).then(
@@ -150,6 +178,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     sendResponse({ ok: false, skipped: true });
     return false;
+  }
+
+  if (message.action === 'save_perspective') {
+    const p = message.perspective;
+    if (!p || typeof p.issue !== 'string' || !['supports', 'opposes', 'mixed', 'unclear'].includes(p.position)) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    const write = historyWriteQueue.then(async () => {
+      const items = await chrome.storage.local.get([HISTORY_KEY]);
+      const history = Array.isArray(items[HISTORY_KEY]) ? items[HISTORY_KEY] : [];
+      const entry = history.find(item => item.url === articleUrl(message.url) && item.surface === 'article');
+      if (!entry) return false;
+      entry.perspective = {
+        issue: cleanText(p.issue).slice(0, 240),
+        position: p.position,
+        evidence: cleanText(p.evidence).slice(0, 500)
+      };
+      await chrome.storage.local.set({ [HISTORY_KEY]: history });
+      return true;
+    });
+    historyWriteQueue = write.catch(() => {});
+    write.then(ok => sendResponse({ ok }), () => sendResponse({ ok: false }));
+    return true;
   }
 
   if (message.action === 'get_history') {

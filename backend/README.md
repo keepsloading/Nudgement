@@ -4,9 +4,9 @@ The old `/analyze` endpoint remains for compatibility with the rhetorical scorer
 
 ## Perspective endpoint
 
-`POST /api/perspectives` analyzes the article currently open in the extension, then searches for related coverage with a different article-relative viewpoint. It does not generate an article summary or an echo-chamber score.
+`POST /api/perspectives` analyzes the article currently open in the extension. The default response does not search for coverage. It does not generate an article summary or an echo-chamber score. The extension can request contrasting coverage separately through `POST /api/related` using the returned issue, position and search query.
 
-The extension sends the current article excerpt to this backend. The backend forwards it to the configured OpenAI-compatible model provider. It sends only the model-generated search query to GDELT DOC 2.0. GDELT returns candidate headlines, publishers, and article URLs. The backend fetches up to three candidate pages at a time, extracts readable text, and asks the model to classify that article body. An alternative is returned only when the model gives an opposing label and quotes an exact phrase from the fetched article text. Private and local IP destinations are rejected; candidate fetches are pinned to the checked public IP, redirects are rejected, response sizes and timeouts are capped, and common access-check pages are discarded. Article text and results are not persisted by this backend.
+The extension sends the current article excerpt to this backend. The backend forwards it to the configured OpenAI-compatible model provider. For an explicit related-coverage request, it sends the model-generated search query to GDELT DOC 2.0. GDELT returns candidate headlines, publishers, and article URLs. The backend fetches up to three candidate pages, extracts readable text, and asks the model to classify that article body. An alternative is returned only when the model gives an opposing label and quotes an exact phrase from the fetched article text. Article text and results are not persisted by this backend.
 
 This transfers the article excerpt to the configured model provider and the generated query to GDELT. Use this mode only if that data flow is acceptable.
 

@@ -8,15 +8,19 @@ const popupHtml = fs.readFileSync(path.join(__dirname, '../nudgement-extension/p
   .replace(/<link rel="stylesheet"[^>]*>/, '')
   .replace(/<script src="popup.js"><\/script>/, '');
 const popupScript = fs.readFileSync(path.join(__dirname, '../nudgement-extension/popup.js'), 'utf8');
+const readingPatterns = require('../nudgement-extension/reading-patterns.js');
 
-function openPopup({ analysis, article, history = [] } = {}) {
+function openPopup({ analysis, article, history = [], related, messages = [] } = {}) {
   const dom = new JSDOM(popupHtml, { runScripts: 'outside-only', url: 'chrome-extension://test/popup.html' });
   const { window } = dom;
+  window.NudgementReadingPatterns = readingPatterns;
   window.chrome = {
     runtime: {
       lastError: undefined,
       sendMessage(message, callback) {
-        const response = message.action === 'analyze_perspectives' ? analysis : { ok: true, history };
+        messages.push(message);
+        const response = message.action === 'analyze_perspectives' ? analysis
+          : message.action === 'find_related' ? related : { ok: true, history };
         queueMicrotask(() => callback(response));
       }
     },
@@ -41,6 +45,7 @@ test('renders a returned position and only safe related links as text', async ()
   };
   const analysis = { result: {
     status: 'ready',
+    search_query: 'city rail expansion',
     issue: 'Should the city expand the rail network?',
     current: { position: 'opposes', evidence: 'The article argues that expansion should be delayed.' },
     alternatives: [
@@ -59,6 +64,31 @@ test('renders a returned position and only safe related links as text', async ()
   assert.equal(links[0].href, 'https://other.example/rail');
   assert.equal(links[0].rel, 'noopener noreferrer');
   assert.match(document.querySelector('#current-evidence-text').textContent, /delayed/);
+  dom.window.close();
+});
+
+test('shows local comparisons and requests external coverage only on demand', async () => {
+  const messages = [];
+  const history = ['a.example', 'b.example', 'a.example'].map((domain, i) => ({
+    timestamp: Date.now(), surface: 'article', domain, url: `https://${domain}/${i}`,
+    title: `Article ${i}`,
+    perspective: { issue: 'The city should expand rail', position: i === 1 ? 'opposes' : 'supports', evidence: 'An exact quote.' }
+  }));
+  const dom = await openPopup({
+    messages, history,
+    article: { title: 'Rail', publisher: 'Example', url: 'https://news.example/rail' },
+    analysis: { result: { issue: 'The city should expand rail', search_query: 'city rail expansion',
+      current: { position: 'supports', evidence: 'An exact quote.' }, alternatives: [], related_status: 'not_requested' } },
+    related: { related: { related_status: 'ready', alternatives: [] } }
+  });
+  const { document } = dom.window;
+  assert.equal(document.querySelector('#patterns').hidden, false);
+  assert.match(document.querySelector('#pattern-list').textContent, /2 support · 1 oppose/);
+  assert.equal(messages.some(m => m.action === 'find_related'), false);
+  document.querySelector('#find-related').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(messages.filter(m => m.action === 'find_related').length, 1);
+  assert.match(document.querySelector('#related-list').textContent, /No related coverage found/);
   dom.window.close();
 });
 
@@ -99,6 +129,7 @@ test('keeps the article result visible when related-coverage search is unavailab
     article: { title: 'An article', publisher: 'Example News', url: 'https://news.example/article', article_text: 'A sufficiently long article body for the test.' },
     analysis: { result: {
       status: 'ready',
+      search_query: 'city rail expansion',
       issue: 'Should the city expand the rail network?',
       current: { position: 'supports', evidence: 'The city should expand the rail network.' },
       alternatives: [],

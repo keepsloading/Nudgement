@@ -19,9 +19,9 @@ from collections import OrderedDict
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 try:  # Package import for tests; direct import when running `python app.py`.
-    from .perspectives import ProviderFailure, ProviderUnavailable, analyze_article
+    from .perspectives import ProviderFailure, ProviderUnavailable, analyze_article, find_related
 except ImportError:
-    from perspectives import ProviderFailure, ProviderUnavailable, analyze_article
+    from perspectives import ProviderFailure, ProviderUnavailable, analyze_article, find_related
 
 ENGINE_VERSION     = "nudgement-rules-2.0"
 STORAGE_DIR        = "storage"
@@ -183,12 +183,27 @@ def perspectives():
     if not isinstance(payload, dict):
         return jsonify({"status": "unavailable", "reason": "invalid_request"}), 400
     try:
-        return jsonify(analyze_article(payload))
+        return jsonify(analyze_article(payload, include_related=payload.get("include_related") is True))
     except ProviderUnavailable as exc:
         return jsonify({"status": "unavailable", "reason": str(exc)}), 503
     except ProviderFailure as exc:
         status = 504 if str(exc) == "upstream_unavailable" else 502
         return jsonify({"status": "unavailable", "reason": str(exc)}), status
+    except ValueError as exc:
+        return jsonify({"status": "unavailable", "reason": str(exc)}), 400
+
+
+@app.route("/api/related", methods=["POST"])
+def related():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"status": "unavailable", "reason": "invalid_request"}), 400
+    try:
+        return jsonify(find_related(payload.get("issue"), payload.get("position"), payload.get("query"), payload.get("url", "")))
+    except ProviderUnavailable as exc:
+        return jsonify({"status": "unavailable", "reason": str(exc)}), 503
+    except ProviderFailure as exc:
+        return jsonify({"status": "unavailable", "reason": str(exc)}), 502
     except ValueError as exc:
         return jsonify({"status": "unavailable", "reason": str(exc)}), 400
 

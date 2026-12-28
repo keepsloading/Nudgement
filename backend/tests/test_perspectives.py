@@ -42,6 +42,16 @@ class RecoveringProvider:
 
 
 class PerspectivesTests(unittest.TestCase):
+    def test_default_analysis_never_searches(self):
+        provider = MockProvider([{"issue": "The bill should pass", "position": "supports", "evidence": "would lower costs", "search_query": "clean energy bill"}])
+        def unexpected_search(_query):
+            self.fail("Search must be explicitly requested")
+        result = analyze_article(ARTICLE, provider, unexpected_search)
+        self.assertEqual(result["related_status"], "not_requested")
+        self.assertEqual(result["search_query"], "clean energy bill")
+        self.assertEqual(result["current"]["position"], "supports")
+        self.assertEqual(len(provider.calls), 1)
+
     def test_returns_only_opposing_candidate_with_grounded_link_and_evidence(self):
         provider = MockProvider([
             {"issue": "whether the clean energy bill should pass", "position": "supports", "evidence": "would lower costs", "search_query": '"clean energy bill" parliament'},
@@ -62,7 +72,7 @@ class PerspectivesTests(unittest.TestCase):
         result = analyze_article(ARTICLE, provider, searcher, lambda url: (
             ("The bill will raise household costs according to the opposition. " * 10)
             if url.endswith("/a") else ("The bill will lower household costs according to parliament. " * 10)
-        ))
+        ), include_related=True)
         self.assertEqual(result["status"], "ready")
         self.assertEqual(result["current"], {"position": "supports", "evidence": "would lower costs"})
         self.assertEqual(len(result["alternatives"]), 1)
@@ -82,7 +92,7 @@ class PerspectivesTests(unittest.TestCase):
         def failing_search(_query):
             raise ProviderFailure("provider_rate_limited")
 
-        result = analyze_article(ARTICLE, provider, failing_search)
+        result = analyze_article(ARTICLE, provider, failing_search, include_related=True)
         self.assertEqual(result["status"], "ready")
         self.assertEqual(result["current"]["position"], "supports")
         self.assertEqual(result["related_status"], "unavailable")
@@ -150,7 +160,7 @@ class PerspectivesTests(unittest.TestCase):
     def test_malformed_model_result_fails_closed(self):
         provider = MockProvider([{"issue": "energy policy", "position": "supports", "evidence": "lower costs", "search_query": "energy"}, {"items": "oops"}])
         # A malformed alternatives payload produces no links, rather than fabricated ones.
-        result = analyze_article(ARTICLE, provider, lambda _query: [{"id": "0", "url": "https://paper.example/a", "title": "bill will raise costs", "publisher": "paper.example"}], lambda _url: "The article text about bill will raise costs. " * 20)
+        result = analyze_article(ARTICLE, provider, lambda _query: [{"id": "0", "url": "https://paper.example/a", "title": "bill will raise costs", "publisher": "paper.example"}], lambda _url: "The article text about bill will raise costs. " * 20, include_related=True)
         self.assertEqual(result["alternatives"], [])
 
 

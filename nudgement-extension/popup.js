@@ -18,6 +18,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const $sourcesHeading = document.getElementById('sources-heading');
   const $list = document.getElementById('source-list');
   const $historyError = document.getElementById('error-msg');
+  const $patterns = document.getElementById('patterns');
+  const $patternList = document.getElementById('pattern-list');
+  const $patternEmpty = document.getElementById('pattern-empty');
+  const $sourcePattern = document.getElementById('source-pattern');
+  const $findRelated = document.getElementById('find-related');
+  let currentArticle = null;
+  let currentResult = null;
+  let generation = 0;
 
   const positionLabels = {
     supports: 'Supports',
@@ -96,7 +104,9 @@ document.addEventListener('DOMContentLoaded', () => {
     $relatedList.replaceChildren();
 
     const alternatives = Array.isArray(result.alternatives) ? result.alternatives : [];
-    $relatedSection.hidden = alternatives.length === 0 && result.related_status !== 'unavailable';
+    $relatedSection.hidden = !['supports', 'opposes'].includes(result.current.position) || !result.search_query;
+    $findRelated.hidden = $relatedSection.hidden;
+    if (result.related_status === 'not_requested') return;
     for (const item of alternatives) {
       const url = safeHttpUrl(item.url);
       if (!url || !item.title) continue;
@@ -132,6 +142,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function analyzeCurrentArticle() {
+    const request = ++generation;
+    currentArticle = null;
+    currentResult = null;
     $analysis.setAttribute('aria-busy', 'true');
     $articleResult.hidden = true;
     $positionBlock.hidden = true;
@@ -154,17 +167,19 @@ document.addEventListener('DOMContentLoaded', () => {
       $articleResult.hidden = false;
       $articleTitle.textContent = article.title;
       $articlePublisher.textContent = article.publisher || new URL(article.url).hostname.replace(/^www\./, '');
-      setState('Checking related coverage…', false, true);
+      setState('Checking position…', false, true);
 
-      sendRuntimeMessage({
+      await sendRuntimeMessage({
         action: 'analyze',
         ...article,
         headline: article.title,
         site_name: article.publisher,
         snippet: article.article_text
       }).catch(() => {});
+      loadHistory();
 
       const analysis = await sendRuntimeMessage({ action: 'analyze_perspectives', article });
+      if (request !== generation) return;
       if (analysis?.unavailable) {
         setState(analysis.reason === 'provider_not_configured'
           ? 'Position analysis is not set up yet.'
@@ -176,11 +191,44 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       renderResult(article, analysis.result);
+      currentArticle = article;
+      currentResult = analysis.result;
       setState('');
+      await sendRuntimeMessage({
+        action: 'save_perspective', url: article.url,
+        perspective: { issue: analysis.result.issue, ...analysis.result.current }
+      }).catch(() => {});
+      loadHistory();
     } catch {
-      setState('Could not connect to position analysis.', true);
+      if (request === generation) setState('Could not connect to position analysis.', true);
     }
   }
+
+  $findRelated.addEventListener('click', async () => {
+    if (!currentArticle || !currentResult) return;
+    const request = generation;
+    $findRelated.disabled = true;
+    $findRelated.textContent = 'Finding coverage…';
+    $relatedList.replaceChildren();
+    try {
+      const response = await sendRuntimeMessage({
+        action: 'find_related', issue: currentResult.issue, position: currentResult.current.position,
+        query: currentResult.search_query, url: currentArticle.url
+      });
+      if (request !== generation) return;
+      if (!response?.related) throw new Error('Coverage unavailable');
+      renderResult(currentArticle, { ...currentResult, ...response.related });
+    } catch {
+      if (request !== generation) return;
+      const row = document.createElement('li');
+      row.className = 'empty-related';
+      row.textContent = 'Related coverage is unavailable right now.';
+      $relatedList.appendChild(row);
+    } finally {
+      $findRelated.disabled = false;
+      $findRelated.textContent = 'Find another viewpoint';
+    }
+  });
 
   function loadHistory() {
     $historyError.hidden = true;
@@ -207,6 +255,55 @@ document.addEventListener('DOMContentLoaded', () => {
       $overview.hidden = recent.length === 0;
       $sourceTotal.hidden = ranked.length === 0;
       $sourcesHeading.hidden = ranked.length === 0;
+      $sourcePattern.hidden = recent.length < 3 || ranked.length === 0;
+      if (!$sourcePattern.hidden) {
+        const [domain, count] = ranked[0];
+        $sourcePattern.textContent = count === recent.length
+          ? `All ${count} inspected articles came from ${domain}.`
+          : `${count} of ${recent.length} inspected articles came from ${domain}.`;
+      }
+      const summary = NudgementReadingPatterns.summarize(response?.history || []);
+      document.getElementById('pattern-coverage').textContent =
+        `${summary.analyzed} of ${summary.total} inspected articles have a position with evidence.`;
+      $patterns.hidden = summary.comparable.length === 0;
+      $patternEmpty.hidden = summary.comparable.length > 0;
+      $patternEmpty.textContent = 'No comparable claims yet. At least three analyzed articles on the same claim are needed.';
+      $patternList.replaceChildren();
+      for (const group of summary.comparable.slice(0, 5)) {
+        const item = document.createElement('div');
+        item.className = 'pattern-group';
+        const title = document.createElement('p');
+        title.className = 'pattern-title';
+        title.textContent = group.issue;
+        const counts = document.createElement('p');
+        counts.className = 'pattern-note';
+        counts.textContent = `${group.counts.supports} support · ${group.counts.opposes} oppose · ${group.counts.mixed} mixed · ${group.sources} sources`;
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Articles';
+        details.appendChild(summary);
+        for (const article of group.articles) {
+          const row = document.createElement('p');
+          const link = document.createElement('a');
+          const url = safeHttpUrl(article.url);
+          if (!url) continue;
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = article.title;
+          row.append(link, document.createTextNode(` · ${article.domain} · ${positionLabels[article.position]}`));
+          const evidence = document.createElement('details');
+          evidence.className = 'evidence';
+          const label = document.createElement('summary');
+          label.textContent = 'Evidence';
+          const quote = document.createElement('p');
+          quote.textContent = article.evidence;
+          evidence.append(label, quote);
+          details.append(row, evidence);
+        }
+        item.append(title, counts, details);
+        $patternList.appendChild(item);
+      }
 
       for (const [domain, count] of ranked.slice(0, 8)) {
         const row = document.createElement('li');

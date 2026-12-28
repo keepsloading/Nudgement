@@ -98,4 +98,21 @@ h1, h2, .overview > summary { color: var(--text-primary); font-size: 15px; font-
 .source-row { display: flex; justify-content: space-between; gap: 8px; }
 .source-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .source-count { flex-shrink: 0; }
+#find-related {
+  margin-top: 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+#find-related:disabled { color: var(--text-secondary); cursor: wait; }
+.pattern-note { margin-top: 6px; color: var(--text-secondary); font-size: 12px; }
+.pattern-group { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--surface-2); }
+.pattern-title { font-weight: 600; }
+.pattern-group details { margin-top: 6px; font-size: 12px; }
+.pattern-group summary { cursor: pointer; }
+.pattern-group a { color: var(--accent); }
 [hidden] { display: none !important; }

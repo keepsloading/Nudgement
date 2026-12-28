@@ -158,6 +158,28 @@ test('loads the extension without capturing pages until the reader opens it', as
     await popupPage.locator('#reload-btn').click();
     await expect.poll(() => popupPage.evaluate(() => window.__perspectiveRequests)).toBe(2);
     await expect(popupPage.locator('#analysis-state')).toContainText('Position analysis is not set up yet.');
+
+    const historyPage = await context.newPage();
+    await historyPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    await historyPage.evaluate(async () => {
+      for (const [index, domain] of ['a.example', 'b.example', 'a.example'].entries()) {
+        const url = `https://${domain}/rail-${index}`;
+        await chrome.runtime.sendMessage({
+          action: 'analyze', surface: 'article', url, host: domain,
+          headline: `Rail article ${index}`, snippet: 'The city should expand rail.'
+        });
+        await chrome.runtime.sendMessage({
+          action: 'save_perspective', url,
+          perspective: {
+            issue: 'The city should expand rail', position: index === 1 ? 'opposes' : 'supports',
+            evidence: 'The city should expand rail.'
+          }
+        });
+      }
+    });
+    await historyPage.reload();
+    await expect(historyPage.locator('#patterns')).toBeVisible();
+    await expect(historyPage.locator('#pattern-list')).toContainText('2 support · 1 oppose');
   } finally {
     if (context) await context.close();
     await fs.promises.rm(userDataDir, { recursive: true, force: true });

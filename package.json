@@ -2,7 +2,7 @@
   "name": "nudgement",
   "private": true,
   "scripts": {
-    "test": "node --test tests/scoring.test.js tests/extractor.test.js tests/popup.test.js",
+    "test": "node --test tests/scoring.test.js tests/extractor.test.js tests/popup.test.js tests/reading-patterns.test.js",
     "test:extension": "playwright test tests/extension.spec.js --workers=1",
     "test:extension:live": "node tests/extension.live.js",
     "research:stance": "node research/run-local-nli.mjs",
