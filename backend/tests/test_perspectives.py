@@ -42,6 +42,19 @@ class RecoveringProvider:
 
 
 class PerspectivesTests(unittest.TestCase):
+    def test_reuses_only_a_selected_existing_proposition(self):
+        provider = MockProvider([{"issue": "A different wording", "matched_issue_index": 0,
+                                  "position": "supports", "evidence": "would lower costs"}])
+        result = analyze_article({**ARTICLE, "known_issues": ["The clean energy bill lowers costs"]}, provider)
+        self.assertEqual(result["issue"], "The clean energy bill lowers costs")
+        self.assertIn("known_issues", provider.calls[0][1])
+
+    def test_invalid_match_does_not_replace_proposition(self):
+        provider = MockProvider([{"issue": "A specific claim", "matched_issue_index": 99,
+                                  "position": "unclear", "evidence": ""}])
+        result = analyze_article({**ARTICLE, "known_issues": ["Another claim"]}, provider)
+        self.assertEqual(result["issue"], "A specific claim")
+
     def test_default_analysis_never_searches(self):
         provider = MockProvider([{"issue": "The bill should pass", "position": "supports", "evidence": "would lower costs", "search_query": "clean energy bill"}])
         def unexpected_search(_query):

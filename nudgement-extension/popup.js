@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const $patternEmpty = document.getElementById('pattern-empty');
   const $sourcePattern = document.getElementById('source-pattern');
   const $findRelated = document.getElementById('find-related');
+  const $relatedOrigin = document.getElementById('related-origin');
   let currentArticle = null;
   let currentResult = null;
   let generation = 0;
@@ -104,8 +105,10 @@ document.addEventListener('DOMContentLoaded', () => {
     $relatedList.replaceChildren();
 
     const alternatives = Array.isArray(result.alternatives) ? result.alternatives : [];
-    $relatedSection.hidden = !['supports', 'opposes'].includes(result.current.position) || !result.search_query;
+    $relatedSection.hidden = !['supports', 'opposes'].includes(result.current.position);
     $findRelated.hidden = $relatedSection.hidden;
+    $relatedOrigin.hidden = !result.source;
+    $relatedOrigin.textContent = result.source === 'history' ? 'From your reading history' : 'Online search';
     if (result.related_status === 'not_requested') return;
     for (const item of alternatives) {
       const url = safeHttpUrl(item.url);
@@ -196,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setState('');
       await sendRuntimeMessage({
         action: 'save_perspective', url: article.url,
-        perspective: { issue: analysis.result.issue, ...analysis.result.current }
+        perspective: { issue: analysis.result.issue, search_query: analysis.result.search_query, ...analysis.result.current }
       }).catch(() => {});
       loadHistory();
     } catch {
@@ -213,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const response = await sendRuntimeMessage({
         action: 'find_related', issue: currentResult.issue, position: currentResult.current.position,
-        query: currentResult.search_query, url: currentArticle.url
+        query: currentResult.search_query || '', url: currentArticle.url
       });
       if (request !== generation) return;
       if (!response?.related) throw new Error('Coverage unavailable');
@@ -259,12 +262,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!$sourcePattern.hidden) {
         const [domain, count] = ranked[0];
         $sourcePattern.textContent = count === recent.length
-          ? `All ${count} inspected articles came from ${domain}.`
-          : `${count} of ${recent.length} inspected articles came from ${domain}.`;
+          ? `All ${count} recorded articles came from ${domain}.`
+          : `${count} of ${recent.length} recorded articles came from ${domain}.`;
       }
       const summary = NudgementReadingPatterns.summarize(response?.history || []);
       document.getElementById('pattern-coverage').textContent =
-        `${summary.analyzed} of ${summary.total} inspected articles have a position with evidence.`;
+        `${summary.analyzed} of ${summary.total} recorded articles have a position with evidence.`;
       $patterns.hidden = summary.comparable.length === 0;
       $patternEmpty.hidden = summary.comparable.length > 0;
       $patternEmpty.textContent = 'No comparable claims yet. At least three analyzed articles on the same claim are needed.';
@@ -323,6 +326,33 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('reload-btn').addEventListener('click', () => {
     analyzeCurrentArticle();
     loadHistory();
+  });
+  const $autoTrack = document.getElementById('auto-track');
+  const $trackingMessage = document.getElementById('tracking-message');
+  sendRuntimeMessage({ action: 'get_tracking' }).then(response => {
+    $autoTrack.checked = response?.enabled === true;
+  }).catch(() => {});
+  $autoTrack.addEventListener('change', async () => {
+    const enabled = $autoTrack.checked;
+    try {
+      const response = await sendRuntimeMessage({ action: 'set_tracking', enabled });
+      if (!response?.ok) throw new Error('Could not save');
+      $trackingMessage.textContent = enabled ? 'Automatic tracking enabled.' : 'Automatic tracking disabled.';
+    } catch {
+      $autoTrack.checked = !enabled;
+      $trackingMessage.textContent = 'Could not save tracking settings.';
+    }
+  });
+  document.getElementById('clear-history').addEventListener('click', async () => {
+    if (!confirm('Clear all locally stored reading history?')) return;
+    try {
+      const response = await sendRuntimeMessage({ action: 'clear_history' });
+      if (!response?.ok) throw new Error('Could not clear');
+      $trackingMessage.textContent = 'Reading history cleared.';
+      loadHistory();
+    } catch {
+      $trackingMessage.textContent = 'Could not clear reading history.';
+    }
   });
   analyzeCurrentArticle();
   loadHistory();

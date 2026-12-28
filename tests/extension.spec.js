@@ -49,6 +49,8 @@ test.beforeAll(async () => {
     else if (requestUrl.pathname === '/moment-challenge') response.end(momentChallengeFixtureHtml);
     else if (requestUrl.pathname === '/body-challenge') response.end(bodyChallengeFixtureHtml);
     else if (requestUrl.pathname === '/legitimate-security-article') response.end(legitimateSecurityArticleHtml);
+    else if (requestUrl.searchParams.has('long')) response.end(fixtureHtml.replace('</article>',
+      '<p>' + 'The city should expand the rail network because the proposed service would connect more neighborhoods. '.repeat(12) + '</p></article>'));
     else response.end(requestUrl.searchParams.get('lang') === 'de' ? germanFixtureHtml : fixtureHtml);
   });
 
@@ -180,8 +182,77 @@ test('loads the extension without capturing pages until the reader opens it', as
     await historyPage.reload();
     await expect(historyPage.locator('#patterns')).toBeVisible();
     await expect(historyPage.locator('#pattern-list')).toContainText('2 support · 1 oppose');
+    const contrasting = await historyPage.evaluate(() => chrome.runtime.sendMessage({
+      action: 'find_related', issue: 'The city should expand rail', position: 'supports',
+      query: 'city rail', url: 'https://a.example/rail-0'
+    }));
+    expect(contrasting.related.source).toBe('history');
+    expect(contrasting.related.alternatives).toHaveLength(1);
+    expect(contrasting.related.alternatives[0].position).toBe('opposes');
   } finally {
     if (context) await context.close();
     await fs.promises.rm(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('records visible articles only after opt-in and saves a position locally', async () => {
+  const profile = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nudgement-tracking-'));
+  let context;
+  try {
+    context = await chromium.launchPersistentContext(profile, {
+      channel: 'chromium', headless: true,
+      args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`]
+    });
+    let [worker] = context.serviceWorkers();
+    if (!worker) worker = await context.waitForEvent('serviceworker');
+    const id = new URL(worker.url()).host;
+    await worker.evaluate(() => {
+      const original = globalThis.fetch;
+      globalThis.fetch = async (url, options) => {
+        if (String(url).endsWith('/api/perspectives')) {
+          return new Response(JSON.stringify({
+            status: 'ready', issue: 'The city should expand rail', search_query: 'city rail',
+            current: { position: 'supports', evidence: 'The city should expand the rail network' },
+            alternatives: [], related_status: 'not_requested'
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return original(url, options);
+      };
+    });
+    await context.route('http://news.example/article', route => route.fulfill({
+      contentType: 'text/html',
+      body: fs.readFileSync(fixturePath, 'utf8').replace('</article>', '<p>' + 'A local article about city rail policy. '.repeat(20) + '</p></article>')
+    }));
+    const httpPage = await context.newPage();
+    await httpPage.goto('http://news.example/article');
+    const extracted = await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      return chrome.tabs.sendMessage(tab.id, { action: 'get_current_article' });
+    });
+    expect(extracted.article.url).toBe('http://news.example/article');
+    await httpPage.close();
+    const page = await context.newPage();
+    await page.goto(fixtureUrl + '?long=1&visit=before');
+    await page.waitForTimeout(6200);
+    expect(await worker.evaluate(async () => (await chrome.storage.local.get('nudge_history')).nudge_history || [])).toEqual([]);
+
+    const settings = await context.newPage();
+    await settings.goto(`chrome-extension://${id}/popup.html`);
+    await settings.locator('.tracking summary').click();
+    await settings.locator('#auto-track').check();
+    await expect(settings.locator('#tracking-message')).toContainText('enabled');
+    await settings.close();
+    await page.bringToFront();
+    await page.goto(fixtureUrl + '?long=1&visit=after');
+    await expect.poll(async () => worker.evaluate(async () => {
+      const { nudge_history: history = [] } = await chrome.storage.local.get('nudge_history');
+      return history[0]?.perspective?.position;
+    }), { timeout: 15000 }).toBe('supports');
+    const history = await worker.evaluate(async () => (await chrome.storage.local.get('nudge_history')).nudge_history);
+    expect(history).toHaveLength(1);
+    expect(history[0].url).toContain('visit=after');
+  } finally {
+    if (context) await context.close();
+    await fs.promises.rm(profile, { recursive: true, force: true });
   }
 });

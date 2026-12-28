@@ -318,18 +318,6 @@ function extractContent(full = false) {
   };
 }
 
-async function getHash(content) {
-  const combined = [content.surface, content.headline, content.byline, content.snippet, content.url].join('|');
-  const encoder = new TextEncoder();
-  try {
-    const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(combined));
-    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-  } catch (err) {
-    console.error('Nudgement: hash computation failed:', err);
-    return '';
-  }
-}
-
 function hasEnoughContent(content, forceFull = false) {
   const combinedLength = cleanText(`${content.headline} ${content.snippet}`).length;
   if (combinedLength >= 60) return true;
@@ -358,9 +346,7 @@ async function buildPayload(full = false) {
       debug: { ...content.extraction_debug, url: content.url, host: content.host, surface: content.surface, headline: content.headline, reason: 'insufficient-readable-content' }
     };
   }
-  const hash = await getHash(content);
-  if (!hash) return { error: 'invalid request' };
-  return { action: 'analyze', ...content, hash, fast: !full };
+  return { action: 'analyze', ...content, fast: !full };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -392,3 +378,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }).catch(() => sendResponse({ error: 'Could not read this article.', reason: 'extraction-failed' }));
   return true;
 });
+
+// Notify the worker of article navigation. It checks the user's opt-in before
+// requesting any text or sending it to the analysis provider.
+let lastNotifiedUrl = '';
+let observedUrl = '';
+let visibleSince = 0;
+function notifyArticleNavigation() {
+  if (location.href !== observedUrl || document.visibilityState !== 'visible') {
+    observedUrl = location.href;
+    visibleSince = 0;
+  }
+  if (document.visibilityState !== 'visible') return;
+  if (!visibleSince) visibleSince = Date.now();
+  if (Date.now() - visibleSince < 5000 || location.href === lastNotifiedUrl ||
+      detectSurface() !== 'article' || isUnsupportedPage() || isAccessChallengePage()) return;
+  lastNotifiedUrl = location.href;
+  chrome.runtime.sendMessage({ action: 'article_available' }).catch(() => {});
+}
+notifyArticleNavigation();
+document.addEventListener('visibilitychange', notifyArticleNavigation);
+setInterval(notifyArticleNavigation, 1000);

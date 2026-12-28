@@ -35,6 +35,8 @@
         <section id="related-section" class="related" hidden>
           <h2>Related coverage</h2>
           <button id="find-related" type="button">Find another viewpoint</button>
+          <p class="pattern-note">Checks your history first, then searches online.</p>
+          <p id="related-origin" class="pattern-note" hidden></p>
           <ul id="related-list" class="related-list"></ul>
         </section>
       </div>
@@ -52,13 +54,20 @@
       <ul id="source-list" class="source-list"></ul>
       <section id="patterns" class="section-heading" hidden>
         <h2>Viewpoints on the same issue</h2>
-        <p class="pattern-note">Based on articles inspected in the last 7 days. Only matching claims are compared.</p>
+        <p class="pattern-note">Based on articles recorded in the last 7 days. Only matching claims are compared.</p>
         <div id="pattern-list"></div>
       </section>
       <p id="pattern-empty" class="pattern-note"></p>
     </details>
 
     <p id="error-msg" class="error-msg" hidden></p>
+    <details class="tracking card">
+      <summary>Tracking settings</summary>
+      <label><input id="auto-track" type="checkbox"> Track articles automatically</label>
+      <p class="pattern-note">When enabled, articles visible for at least 5 seconds are recorded here. Position checks send the excerpt and up to 12 recent claim labels to your AI provider. Article history stays in this browser.</p>
+      <button id="clear-history" type="button">Clear reading history</button>
+      <p id="tracking-message" class="pattern-note" role="status"></p>
+    </details>
   </main>
   <script src="reading-patterns.js"></script>
   <script src="popup.js"></script>
